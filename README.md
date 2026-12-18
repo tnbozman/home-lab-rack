@@ -2,7 +2,7 @@
 
 A model of a 10-inch, 9U homelab rack built on the [KWS Rack v2](https://makerworld.com/en/collections/17479078-kws-rack-system) frame, holding a Sophos XGS 88w, a CS101-8 switch, two PlutoSky R1 SDRs, an RTL-SDR Blog V3 and a row of hot-swap Raspberry Pis. RackBuilder generates the custom parts in SOLIDWORKS from C#, and puts them in one assembly with the KWS frame, the KWS accessories and blocks of every device, so you can check that everything fits before printing. It works the same way as [pine-tree](https://github.com/tnbozman/pine-tree): C# owns the geometry and the checks, and SOLIDWORKS draws the parts.
 
-![Custom parts and device blocks at their rack positions; the KWS frame is drawn once its files are placed](docs/assembly.png)
+![Custom parts and device blocks in the stand-in KWS frame](docs/assembly.png)
 
 ## The KWS frame and accessories
 
@@ -11,6 +11,7 @@ KWS is under the MakerWorld Exclusive License, so its files are never committed 
 - SOLIDWORKS imports each STL as a graphics body into `out/library/` and places it in `SophosRack.SLDASM`.
 - `--scad` writes an `import()` for each one into `Assembly.scad`.
 - A file that is missing is skipped with a note, so the build still runs without them.
+- With no KWS files placed at all, RackBuilder draws a stand-in KWS frame from a few sizes instead (`--KwsW`, `--KwsD`, `--KwsLeg`, `--KwsBar`, `--KwsSplitU`, `--RailBottom`). Its defaults are guesses until measured.
 
 RackBuilder's axes: x to the right, y up, z toward the front. x = 0 is the rack centre, z = 0 the rail front face, and y = `--RailBottom` is the bottom of the lowest U.
 
@@ -82,6 +83,7 @@ Every number is a field in [`src/Cfg.cs`](src/Cfg.cs) and can be overridden with
 | --- | --- | --- |
 | `--KwsDir`, `--KwsLayout` | kws/files, kws/layout.csv | Where your KWS files are, and where they go |
 | `--RailBottom` | 43 | Height of the lowest U's bottom above the floor in the KWS frame |
+| `--KwsW`, `--KwsD`, `--KwsLeg` | 290, 250, 20 | Stand-in KWS frame: outer width, outer depth, corner leg size (guesses: measure) |
 | `--OwnFrame` | 0 | 1 builds RackBuilder's own printed frame instead of KWS |
 | `--SwClr` | 1 | Clearance round the switch in the drawer |
 | `--Fan40Count`, `--Fan40Pitch` | 0, 48 | 40 mm fans in the bottom panel; 0 keeps it passive and quiet |

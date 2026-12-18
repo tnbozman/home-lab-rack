@@ -125,6 +125,11 @@ namespace RackBuilder
         // kws/layout.csv (--KwsDir, --KwsLayout). 1: RackBuilder's own printed frame (see Parts.cs).
         public double OwnFrame = 0;
         public double RailBottom = 43;          // KWS: height of the bottom of the lowest U above the floor (measure it)
+        // Stand-in KWS frame, drawn when no KWS files are placed. Sizes are guesses until measured.
+        public double KwsW = 290, KwsD = 250;   // outer width and depth
+        public double KwsLeg = 20;              // corner leg, square
+        public double KwsBar = 15;              // horizontal bars at the bottom, the 6U joint and the top
+        public double KwsSplitU = 6;            // the base section's height in U (6U base + 3U extension)
         public string KwsDir = "kws/files";     // your downloaded KWS STLs; never committed
         public string KwsLayout = "kws/layout.csv";
 

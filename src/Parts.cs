@@ -30,7 +30,8 @@ namespace RackBuilder
                 // KWS frame: the drawer and cap are designed to hang in RackBuilder's own end frames, so they wait
                 // until they are fitted to KWS. The switch block shows where the drawer goes.
                 list.RemoveAll(q => q.Name == "SWITCH_BASE" || q.Name == "TOP_CAP");
-                list.AddRange(Library.Load(c));
+                var lib = Library.Load(c);
+                list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
                 return list;
             }
             int modules = (int)Math.Round(c.RackU / c.ModuleU);
@@ -300,6 +301,38 @@ namespace RackBuilder
                                   Printed = false, Material = "-", Color = "#9aa0a6" };
             p.Boss(F, -c.RtlL, 0, Loop.Rect(-c.RtlW / 2, 0, c.RtlW / 2, c.RtlH));
             p.At = new[] { RtlX(c), c.UBottom((int)c.SdrU) + c.PanelGap / 2 + 1.5 + c.TrayT, -0.2 };
+            return p;
+        }
+
+        // ---------------------------------------------------------------- KWS stand-in
+        // A plain model of the KWS Rack v2 frame from a few sizes (KwsW, KwsD, KwsLeg, KwsBar), drawn when no
+        // KWS files are placed: four corner legs flush with the panel faces, side and back bars at the bottom,
+        // the section joint and the top, and 10-inch rails with the EIA holes. Reference only.
+        static PartDef KwsStandIn(Cfg c)
+        {
+            var p = new PartDef { Name = "REF_KWS_FRAME", Description = "KWS Rack v2 frame, stand-in from measured sizes (reference only)",
+                                  Printed = false, Material = "-", Color = "#8a9099" };
+            double hw = c.KwsW / 2, L = c.KwsLeg, zf = c.PanelT, zb = c.PanelT - c.KwsD, top = c.RackTop + c.KwsBar, b = c.KwsBar;
+            foreach (double sx in new[] { -1.0, 1.0 })
+                foreach (double z in new[] { zf, zb + L })
+                    p.Boss(T, 0, top, Loop.ChamferRect(Lo(sx * hw, sx * (hw - L)), z - L, Hi(sx * hw, sx * (hw - L)), z, c.Chamfer));
+            foreach (double y in new[] { 0.0, c.RackBottom + c.KwsSplitU * c.UnitHeight - b / 2, top - b })
+            {
+                foreach (double sx in new[] { -1.0, 1.0 })
+                    p.Boss(R, Lo(sx * hw, sx * (hw - L)), Hi(sx * hw, sx * (hw - L)), Loop.Rect(zb + L - 0.01, y, zf - L + 0.01, y + b));
+                p.Boss(F, zb, zb + L, Loop.Rect(-hw + L - 0.01, y, hw - L + 0.01, y + b));
+            }
+            // Rails: from the inner faces of the front legs in to the 10-inch opening, holes three per U.
+            foreach (double sx in new[] { -1.0, 1.0 })
+            {
+                p.Boss(T, c.RackBottom, c.RackTop, Loop.Rect(Lo(sx * c.RailOpening / 2, sx * (hw - L + 0.01)), -16, Hi(sx * c.RailOpening / 2, sx * (hw - L + 0.01)), 0));
+            }
+            var holes = new List<Loop>();
+            for (int k = 0; k < (int)c.RackU; k++)
+                foreach (double y in new[] { 6.35, 22.225, 38.1 })
+                    foreach (double sx in new[] { -1.0, 1.0 })
+                        holes.Add(Loop.Circle(sx * c.HoleSpacing / 2, c.RackBottom + k * c.UnitHeight + y, 2.5));
+            p.CutOut(F, -17, 1, holes.ToArray());
             return p;
         }
 
