@@ -26,7 +26,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | U | What |
 | --- | --- |
 | Top | 120 mm top fan plate (a KWS remix, placed from `accessories/top-fan-plate-120mm.stl`) with a slow fan on its shroud; RP-SMA bulkheads for the XGS antennas still to place |
-| U1-U2 | XGS 88w, mounted back to front, antennas on RP-SMA pigtails to the top cap (ears still to come) |
+| U1-U2 | XGS 88w, mounted back to front, so its two antennas (`REF_XGS_ANTENNA`, estimated sizes) stand up in front of the rack (ears still to come) |
 | U3 | LabStack keystone patch panel (printed from its own project) |
 | U4 | SDR sled: 2 x PlutoSky R1 and 1 x RTL-SDR V3 |
 | U5-U6 | 8-bay snap-in Pi cluster (a KWS remix, files in `pi-cluster/`): four Pi 5 mounts with handles, four grill blanks, back panel and PSU shelf |
@@ -41,7 +41,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | `PI_BLADE_FRAME_2U`, `PI_SLED` | off on KWS | Our own Pi blades; `--PiCluster 0` uses them instead of the KWS snap-in cluster | PETG |
 | `SWITCH_BAY_2U` | 1 | Front of the switch bay: port window and intake vents; its flanges clear the KWS base shelf | PETG, face down |
 | `BLANK_1U`, `INTAKE_VENT_1U` | optional | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
-| `REF_*` | - | Plain blocks of the devices, for clearance checks only | Not printed |
+| `REF_*` | - | Plain blocks of the devices, and the XGS antennas (`--XgsAntennaUp 0` points them straight out), for clearance checks only | Not printed |
 | KWS parts | - | From `kws/layout.csv` | Print from their MakerWorld project |
 
 Still to come: the XGS 88w ears, once its side screw positions are measured, and the antenna bulkheads in a KWS top plate.

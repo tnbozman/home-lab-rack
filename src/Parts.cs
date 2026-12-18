@@ -20,7 +20,7 @@ namespace RackBuilder
                 SdrSled(c),
                 BlankPanel(c),
                 PiBladeFrame(c),
-                XgsBlock(c),
+                XgsBlock(c), XgsAntenna(c),
                 SdrBlock(c, -1), SdrBlock(c, 1), RtlBlock(c),
                 SwitchBlock(c),
             };
@@ -559,6 +559,22 @@ namespace RackBuilder
             p.Boss(F, -c.XgsD, 0, Loop.Rect(-c.XgsW / 2, 0, c.XgsW / 2, c.XgsH));
             double u0 = c.UBottom((int)c.XgsU + 1);
             p.At = new[] { 0, u0 + (2 * c.UnitHeight - c.XgsH) / 2, -1.0 };
+            return p;
+        }
+
+        // The two XGS antennas, origin at the connector on the XGS back panel (which faces the rack front): the RP-SMA
+        // connector and nut, the hinge knuckle, then the whip, up or straight out.
+        static PartDef XgsAntenna(Cfg c)
+        {
+            var p = new PartDef { Name = "REF_XGS_ANTENNA", Description = "XGS 88w antenna (reference only, estimated)", Printed = false, Material = "-", Color = "#2b2f33" };
+            double r = c.XgsAntennaD / 2, hz = 12, hl = 14;
+            p.Boss(F, 0, hz, Loop.Circle(0, 0, 4.5));
+            p.Boss(F, hz, hz + hl, Loop.Rect(-r, -r, r, r + 2));
+            if (c.XgsAntennaUp >= 1) p.Boss(T, r + 2, c.XgsAntennaL, Loop.Circle(0, hz + hl / 2, r));
+            else p.Boss(F, hz + hl, hz + c.XgsAntennaL, Loop.Circle(0, 0, r));
+            var x = XgsBlock(c).At;
+            double y = x[1] + c.XgsAntennaY, z = x[2];
+            p.Instances = new List<double[]> { new[] { -c.XgsAntennaX, y, z, 0 }, new[] { c.XgsAntennaX, y, z, 0 } };
             return p;
         }
 

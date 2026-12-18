@@ -63,6 +63,11 @@ namespace RackBuilder
 
         // ---- Devices (Sophos operating instructions)
         public double XgsW = 200, XgsD = 180, XgsH = 44;      // XGS 88w
+        // XGS 88w antennas: two RP-SMA dipoles on its back panel, which faces the rack front. Estimated sizes: check
+        // yours. Pose 1 = hinged straight up in front of the rack, 0 = straight out forward.
+        public double XgsAntennaX = 80;        // connector centre from the XGS centre line, each side
+        public double XgsAntennaY = 22;        // connector centre above the XGS bottom
+        public double XgsAntennaL = 190, XgsAntennaD = 10, XgsAntennaUp = 1;
         public double SwW = 240, SwD = 105, SwH = 27;         // CS101-8
 
         // ---- Switch drawer (in the bottom end frame) and top cap (in the top one): both hang between the side
