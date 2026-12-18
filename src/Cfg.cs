@@ -149,7 +149,7 @@ namespace RackBuilder
         public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
         public double KwsD = 260;               // front of the front legs to the back of the rear legs
         public double KwsRing = 34;             // how far the legs' end connectors run past the rack units
-        public double KwsBaseTop = 30;          // top of the heavy-duty base shelf above the lowest U's bottom
+        public double KwsBaseTop = 9;           // top of the heavy-duty base plate above the lowest U's bottom (its corner posts reach 30)
         public string KwsDir = "kws/files";     // your downloaded KWS STLs; never committed
         public string KwsLayout = "kws/layout.csv";
 

@@ -1,17 +1,25 @@
 # Where each KWS Rack v2 file goes in the assembly. The files stay on your computer: unzip the MakerWorld
 # download into kws/files/ (git-ignored; KWS is under the MakerWorld Exclusive License, so never commit them).
 #
-# name, file, x, y, z, rx, ry, rz, color
+# name, file, x, y, z, rx, ry, rz, color[, mesh]
 #   file: relative to kws/files/, STEP or STL. SOLIDWORKS reads STEP; the OpenSCAD preview needs an STL beside
 #         it with the same name (python tools/make_stl.py <file.step>).
 #   x, y, z: where the file's origin goes, mm. RackBuilder axes: x right, y up, z toward the front.
 #            x = 0 is the rack centre, z = 0 the rail front face, y = RailBottom the bottom of the lowest U.
 #   rx, ry, rz: degrees, about the file's origin, x then y then z. KWS files are Z-up: rx = -90 stands them up.
+#   mesh: optional, relative to kws/files/: the STL the preview and sizes use instead of the file's own.
 #   The same name on several lines places the same file again.
 #
 # KWS's own 9U assembly (6U base + 3U extension). Its origin is the rack centre, front face of the front legs,
 # bottom of the lowest U, so it only needs standing up and lifting onto its base legs (RailBottom = 34.6).
-KWS_RACK_9U, STEP files - for remixes/full-rack-assembled-9u.step, 0, 34.6, 0, -90, 0, 0, #8a9099
+# The preview shows it without its base and bottom-shelf stoppers (remix/full-rack-no-base.stl, from
+# tools/kws_remix.py), because the honeycomb base below replaces them. In SOLIDWORKS, suppress those components in the
+# imported subassembly.
+KWS_RACK_9U, STEP files - for remixes/full-rack-assembled-9u.step, 0, 34.6, 0, -90, 0, 0, #8a9099, remix/full-rack-no-base.stl
+
+# Honeycomb heavy-duty base: KWS's own base with a hex grid for its diagonal slots (tools/kws_remix.py makes it from
+# your download). Written in the 9U assembly's coordinates, so it goes where the rack goes.
+KWS_BASE_HONEY, remix/bottom-honeycomb-base-in-rack.stl, 0, 34.6, 0, -90, 0, 0, #8a9099
 
 # 120 mm top fan plate (a MakerWorld remix for KWS; save its STL as accessories/top-fan-plate-120mm.stl).
 # It drops into the top frame like KWS's own top plate: plate bottom 4.5 mm above the highest U (34.6 + 400.05

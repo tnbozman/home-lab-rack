@@ -12,7 +12,7 @@ namespace RackBuilder
     public static class Library
     {
         // layout.csv: one placement per line; a line starting with '#' is a comment.
-        //   name, file, x, y, z, rx, ry, rz, color
+        //   name, file, x, y, z, rx, ry, rz, color[, mesh]
         // name: a part name (letters, digits, _); the same name on several lines places the same file again.
         // file: relative to the library folder (--KwsDir): STEP, 3MF or STL. Rotations in degrees, applied x then y then z, about the
         // file's own origin, before the move. RackBuilder axes: x right, y up, z toward the front; the rail front
@@ -38,7 +38,7 @@ namespace RackBuilder
                 {
                     if (!File.Exists(path)) { Console.WriteLine("Library file missing, skipped: " + path); continue; }
                     p = new PartDef { Name = f[0], Description = "KWS: " + Path.GetFileName(path), Printed = false,
-                                      Material = "from KWS", ImportFile = path, MeshFile = MeshFor(path),
+                                      Material = "from KWS", ImportFile = path, MeshFile = MeshFor(path, f.Length > 9 && f[9].Length > 0 ? Path.GetFullPath(Path.Combine(c.KwsDir, f[9])) : null),
                                       Color = f.Length > 8 && f[8].Length > 0 ? f[8] : "#8a9099" };
                     if (p.MeshFile == null) Console.WriteLine("No STL beside " + Path.GetFileName(path) + ": the OpenSCAD preview leaves it out (tools/make_stl.py makes one).");
                     parts[f[0]] = p;
@@ -51,8 +51,9 @@ namespace RackBuilder
 
         // The mesh for sizes and the OpenSCAD preview: the file itself if it is an STL, else an STL beside it with
         // the same name (tools/make_stl.py writes one from a STEP or 3MF). SOLIDWORKS imports the file itself.
-        static string MeshFor(string path)
+        static string MeshFor(string path, string mesh = null)
         {
+            if (mesh != null && File.Exists(mesh)) return mesh;   // the layout's own mesh column, e.g. the frame without its base
             if (path.EndsWith(".stl", StringComparison.OrdinalIgnoreCase)) return path;
             string stl = Path.ChangeExtension(path, ".stl");
             return File.Exists(stl) ? stl : null;
