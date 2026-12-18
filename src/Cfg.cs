@@ -1,0 +1,115 @@
+// Cfg.cs - every number the rack is built from, in mm. Any double field can be overridden on the
+// command line as --Name value (or --Name=value), case-insensitive. Flags: --preview, --scad.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+
+namespace RackBuilder
+{
+    public class Cfg
+    {
+        // ---- 10-inch rack (EIA-310 geometry scaled to 10", see HomeRacker rack-standards.md)
+        public double PanelWidth = 254;        // 10 in
+        public double HoleSpacing = 236.525;   // rail hole centre to centre
+        public double RailOpening = 222.25;    // clear width between the rails
+        public double UnitHeight = 44.45;      // 1U
+        public double PanelGap = 0.8;          // a panel is n x 1U minus this (1/32 in), so neighbours don't bind
+        public double PanelT = 4;              // faceplate thickness
+        public double RackHoleD = 6.6;         // M6 clearance
+        public double RackHoleSlot = 3;        // holes are slotted sideways by this much for print/rail tolerance
+        public double FlangeT = 3;             // stiffening flanges behind a panel, just inside the rail opening
+        public double FlangeDepth = 14;        // how far the flanges reach back from the panel
+        public double RackU = 8;               // rails height in U
+
+        // ---- HomeRacker frame (15 mm units), only used to size the base and the top cap
+        public double HrUnit = 15;
+        public double FrameWidth = 255;        // 17 units: what the HomeRacker rackmount adapter uses for 10 in
+        public double FrameDepth = 225;        // 15 units
+        public double FootSize = 20;           // footprint of a HomeRacker foot / corner connector, plus clearance
+        public double CornerNotch = 32;        // top cap corner cut-outs that clear the top corner connectors and their arms
+
+        // ---- Printer: Bambu P1S
+        public double BedX = 256, BedY = 256, BedZ = 256;
+
+        // ---- Devices (Sophos operating instructions)
+        public double XgsW = 200, XgsD = 180, XgsH = 44;      // XGS 88w
+        public double SwW = 240, SwD = 105, SwH = 27;         // CS101-8
+
+        // ---- Switch base drawer
+        public double BaseW = 250;             // under the 255 mm frame; the frame feet overhang 2.5 mm a side
+        public double BaseD = 225;             // matches FrameDepth
+        public double BaseFloor = 3;
+        public double BaseDeck = 5;            // top deck the frame stands on
+        public double SwClr = 1;               // clearance round the switch, each side and above
+        public double FootRecess = 2;          // depth of the foot seats in the deck
+        public double BackWall = 3;
+        public double CableSlotW = 140, CableSlotH = 18;   // in the back wall, for the switch's power and uplink leads
+        public double StopH = 6;               // rib on the floor behind the switch
+        public double VentW = 8, VentPitch = 16; // side wall vent slots
+
+        // ---- Top cap
+        public double CapW = 250;
+        public double CapT = 4;
+        public double LipH = 6, LipT = 2.4, LipClr = 0.5;      // locating lip that drops into the frame opening
+        public double Fan120Hole = 116, Fan120Screw = 105, Fan120ScrewD = 4.5;
+        public double AntennaHoleD = 6.6;      // RP-SMA bulkhead, 1/4-36 thread
+        public double AntennaInset = 18;       // bulkhead centre from the lip, inside the frame opening
+
+        // ---- 1U intake at the bottom: 0 = passive vents (quiet, the default); 1-4 = that many 40 mm fans
+        public double Fan40Count = 0, Fan40Pitch = 48, Fan40Hole = 38, Fan40Screw = 32, Fan40ScrewD = 3.4;
+
+        // ---- Rack layout: U positions, counted from the top (U1)
+        public double XgsU = 1;                // 2U: U1-U2
+        public double BlankU = 6;
+        public double FanU = 8;                // the intake panel
+
+        public bool Preview, Scad;
+
+        static readonly Dictionary<string, string> Alias = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            { { "u", "RackU" }, { "depth", "FrameDepth" } };
+
+        static IEnumerable<FieldInfo> Doubles() { return typeof(Cfg).GetFields().Where(f => f.FieldType == typeof(double)); }
+
+        // Returns the output folder (first argument that is not an option) or null.
+        public string Parse(string[] args)
+        {
+            string dir = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                if (!a.StartsWith("--")) { dir = a; continue; }
+                if (a.Equals("--preview", StringComparison.OrdinalIgnoreCase)) { Preview = true; continue; }
+                if (a.Equals("--scad", StringComparison.OrdinalIgnoreCase)) { Scad = true; continue; }
+                string name = a.Substring(2), val;
+                int eq = name.IndexOf('=');
+                if (eq >= 0) { val = name.Substring(eq + 1); name = name.Substring(0, eq); }
+                else if (i + 1 < args.Length) val = args[++i];
+                else throw new ArgumentException("No value given for " + a);
+                string mapped;
+                if (Alias.TryGetValue(name, out mapped)) name = mapped;
+                var f = typeof(Cfg).GetField(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+                if (f == null || f.FieldType != typeof(double))
+                    throw new ArgumentException("Unknown option " + a + ". Options: --preview, --scad, " +
+                        string.Join(", ", Doubles().Select(x => "--" + x.Name)));
+                f.SetValue(this, double.Parse(val, CultureInfo.InvariantCulture));
+            }
+            return dir;
+        }
+
+        public void Print()
+        {
+            Console.WriteLine("Parameters (mm): " + string.Join("  ", Doubles()
+                .Select(f => f.Name + "=" + ((double)f.GetValue(this)).ToString("0.###", CultureInfo.InvariantCulture))));
+        }
+
+        // ---- Derived
+        public double PanelHeight(int u) { return u * UnitHeight - PanelGap; }
+        public double BaseH { get { return BaseFloor + SwH + SwClr + BaseDeck; } }
+        // Bottom of the rails above the floor in the assembly: base, then one HomeRacker unit of bottom frame.
+        public double RackBottom { get { return BaseH + HrUnit; } }
+        public double UBottom(int uFromTop) { return RackBottom + (RackU - uFromTop) * UnitHeight; }
+        public double RackTop { get { return RackBottom + RackU * UnitHeight; } }
+    }
+}
