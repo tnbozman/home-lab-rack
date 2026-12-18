@@ -125,11 +125,11 @@ namespace RackBuilder
         // kws/layout.csv (--KwsDir, --KwsLayout). 1: RackBuilder's own printed frame (see Parts.cs).
         public double OwnFrame = 0;
         public double RailBottom = 63;          // KWS: bottom of the lowest U above the floor; the switch drawer is under the frame
-        // Stand-in KWS frame, drawn when no KWS files are placed. In KWS the legs are the rails, with the M5
-        // inserts in them. Sizes are guesses until measured.
+        // Stand-in KWS frame, drawn when no KWS files are placed: four vertical legs that are the rails, M5
+        // inserts in their front faces (the rear pair is a second rail inside the rack). Sizes are guesses.
         public double KwsLegW = 20, KwsLegD = 20;   // leg section: x (from the 10-inch opening outward), z
         public double KwsD = 250;               // front of the front legs to the back of the rear legs
-        public double KwsRing = 20;             // frame ring bars below the lowest U and above the highest
+        public double KwsRing = 20;             // how far the legs run past the lowest and highest U
         public string KwsDir = "kws/files";     // your downloaded KWS STLs; never committed
         public string KwsLayout = "kws/layout.csv";
 

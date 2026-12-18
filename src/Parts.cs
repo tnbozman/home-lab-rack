@@ -305,38 +305,28 @@ namespace RackBuilder
         }
 
         // ---------------------------------------------------------------- KWS stand-in
-        // A plain model of the KWS Rack v2 frame, drawn when no KWS files are placed. As in KWS, the four legs are
-        // the rails: each takes the M5 inserts (3 per U), front legs facing forward and rear legs facing back,
-        // and a ring of frame bars ties them together below the lowest U and above the highest. Sizes are guesses
-        // until measured (KwsLegW, KwsLegD, KwsD, KwsRing). Reference only.
+        // A plain model of the KWS Rack v2 frame, drawn when no KWS files are placed: the four vertical legs,
+        // which are the rails. Each takes the M5 inserts, 3 per U, on its front face: the rear legs are a second
+        // 10-inch rail inside the rack, facing forward. Sizes are guesses until measured (KwsLegW, KwsLegD,
+        // KwsD). Reference only.
         public static double RearLegZ(Cfg c) { return -c.KwsD; }   // back face of the rear legs
         public static double KwsHalfW(Cfg c) { return c.RailOpening / 2 + c.KwsLegW; }
         static PartDef KwsStandIn(Cfg c)
         {
             var p = new PartDef { Name = "REF_KWS_FRAME", Description = "KWS Rack v2 frame, stand-in (reference only)",
                                   Printed = false, Material = "-", Color = "#8a9099" };
-            double x0 = c.RailOpening / 2, x1 = KwsHalfW(c), d = c.KwsLegD, zb = RearLegZ(c), r = c.KwsRing;
-            double y0 = c.RackBottom - r, y1 = c.RackTop + r;
-            // Legs: the 10-inch rails, the full height of the frame.
+            double x0 = c.RailOpening / 2, x1 = KwsHalfW(c), d = c.KwsLegD, zb = RearLegZ(c);
+            double y0 = c.RackBottom - c.KwsRing, y1 = c.RackTop + c.KwsRing;
             foreach (double sx in new[] { -1.0, 1.0 })
                 foreach (double z in new[] { 0.0, zb + d })
                     p.Boss(T, y0, y1, Loop.ChamferRect(Lo(sx * x0, sx * x1), z - d, Hi(sx * x0, sx * x1), z, c.Chamfer));
-            // Rings: bars round the outside at the bottom and the top, outside the rack units.
-            foreach (double y in new[] { y0, y1 - r })
-            {
-                foreach (double sx in new[] { -1.0, 1.0 })
-                    p.Boss(R, Lo(sx * x0, sx * x1), Hi(sx * x0, sx * x1), Loop.Rect(zb + d - 0.01, y, -d + 0.01, y + r));
-                foreach (double z in new[] { 0.0, zb + d })
-                    p.Boss(F, z - d, z, Loop.Rect(-x0 + 0.01, y, x0 - 0.01, y + r));
-            }
-            // M5 insert holes, 3 per U, in the front face of the front legs and the back face of the rear legs.
             var holes = new List<Loop>();
             for (int k = 0; k < (int)c.RackU; k++)
                 foreach (double y in new[] { 6.35, 22.225, 38.1 })
                     foreach (double sx in new[] { -1.0, 1.0 })
                         holes.Add(Loop.Circle(sx * c.HoleSpacing / 2, c.RackBottom + k * c.UnitHeight + y, 3.2));
             p.CutOut(F, -9, 1, holes.ToArray());
-            p.CutOut(F, zb - 1, zb + 9, holes.ToArray());
+            p.CutOut(F, zb + d - 9, zb + d + 1, holes.ToArray());
             return p;
         }
 
