@@ -33,6 +33,10 @@ namespace RackBuilder
                                     || ((q.Name == "INTAKE_VENT_1U" || q.Name == "FAN_PANEL_1U") && c.FanU < 1));
                 if (c.PiCluster >= 1) list.RemoveAll(q => q.Name == "PI_BLADE_FRAME_2U" || q.Name == "PI_SLED");
                 if (c.SwitchBayU >= 1) list.Add(SwitchBay(c));
+                if (c.SideHoney >= 1) list.Add(SideHoneyPlate(c));
+                list.Add(XgsShelf(c));
+                list.Add(CableClip(c));
+                list.Add(SwitchCableBridge(c));
                 var lib = Library.Load(c);
                 list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
                 return list;
@@ -558,11 +562,39 @@ namespace RackBuilder
             var p = new PartDef { Name = "REF_XGS88W", Description = "Sophos XGS 88w (reference only)", Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.XgsD, 0, Loop.Rect(-c.XgsW / 2, 0, c.XgsW / 2, c.XgsH));
             double u0 = c.UBottom((int)c.XgsU + 1);
-            p.At = new[] { 0, u0 + (2 * c.UnitHeight - c.XgsH) / 2, -1.0 };
+            p.At = new[] { 0, u0 + c.ShelfFloorY + c.ShelfFloorT, -1.5 };
             return p;
         }
 
-        // The two XGS antennas, origin at the connector on the XGS back panel (which faces the rack front): the RP-SMA
+        // XGS 88w shelf, 2U: a front panel with a window for the XGS's front LEDs, a floor with side lips that runs back
+        // to the rear rail, and two rear tabs that screw into the rear legs' inserts. Open at the back for the ports.
+        static PartDef XgsShelf(Cfg c)
+        {
+            var p = Panel(c, "XGS_SHELF_2U", 2, "XGS 88w shelf, 2U: front panel, floor to the rear rail, rear tabs");
+            p.PrintNote = "Standing on its front face, floor vertical; no supports";
+            double fy = c.ShelfFloorY, ft = c.ShelfFloorT, xy = fy + ft;
+            double fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = -(c.KwsD - c.KwsLegD) + c.PanelT;   // local z of the rear rail face
+            double hw = c.XgsW / 2 + 0.5;
+            // window in the face: the XGS front, less a 4 mm frame
+            p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-c.XgsW / 2 + 4, xy + 4, c.XgsW / 2 - 4, xy + c.XgsH - 4, c.Chamfer));
+            // floor, side lips, rear cross bar
+            p.Boss(T, fy, xy, Loop.Rect(-fi, -c.PanelT + 0.01, fi, back - c.ShelfRearT));
+            p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -hw + 8, -c.PanelT - c.FlangeDepth - 6, hw - 8, back + 20).ToArray());
+            foreach (int sx in new[] { -1, 1 })
+                p.Boss(T, xy - 0.01, xy + c.ShelfLipH, Loop.Rect(sx * hw, -c.PanelT - c.FlangeDepth, sx * (hw + c.ShelfLipT), back - c.ShelfRearT));
+            p.Boss(F, back - c.ShelfRearT, back - c.ShelfRearT + 8, Loop.Rect(-fi, fy, fi, xy + c.ShelfLipH));
+            // rear tabs on the rear legs' front faces, with the bottom U's rail holes
+            double tw = c.PanelWidth / 2;
+            foreach (int sx in new[] { -1, 1 })
+            {
+                p.Boss(F, back - c.ShelfRearT, back, Loop.ChamferRect(sx * (tw - c.ShelfRearTabW - 4), fy, sx * tw, c.UnitHeight - c.PanelGap / 2, c.Chamfer));
+                p.CutOut(F, back - c.ShelfRearT - 1, back + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(sx * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
+            }
+            p.At[1] = c.UBottom((int)c.XgsU + 1);
+            return p;
+        }
+
+        // The two XGS antennas, origin at the connector on the XGS back panel (which faces the rack back): the RP-SMA
         // connector and nut, the hinge knuckle, then the whip, up or straight out.
         static PartDef XgsAntenna(Cfg c)
         {
@@ -572,9 +604,10 @@ namespace RackBuilder
             p.Boss(F, hz, hz + hl, Loop.Rect(-r, -r, r, r + 2));
             if (c.XgsAntennaUp >= 1) p.Boss(T, r + 2, c.XgsAntennaL, Loop.Circle(0, hz + hl / 2, r));
             else p.Boss(F, hz + hl, hz + c.XgsAntennaL, Loop.Circle(0, 0, r));
+            // on the XGS back panel, pointing back: a half turn about the vertical
             var x = XgsBlock(c).At;
-            double y = x[1] + c.XgsAntennaY, z = x[2];
-            p.Instances = new List<double[]> { new[] { -c.XgsAntennaX, y, z, 0 }, new[] { c.XgsAntennaX, y, z, 0 } };
+            double y = x[1] + c.XgsAntennaY, z = x[2] - c.XgsD;
+            p.Instances = new List<double[]> { new[] { -c.XgsAntennaX, y, z, 1 }, new[] { c.XgsAntennaX, y, z, 1 } };
             return p;
         }
 
@@ -591,6 +624,76 @@ namespace RackBuilder
         // This 2U panel covers U8-U9 in front of it: a window at the switch's ports for the patch leads, and the
         // standard vents either side, which are also the rack's air intake.
         public static double BayWindowW(Cfg c) { return c.RailOpening - 2 * c.FlangeT - 14; }
+        // Honeycomb side plate, 3U: KWS's plain side plate with a hex grid. Drawn standing in the right-hand slot (YZ plane);
+        // a half turn puts the same part in the left one. Three per side for 9U.
+        static PartDef SideHoneyPlate(Cfg c)
+        {
+            var p = new PartDef { Name = "SIDE_HONEY_3U", Description = "Honeycomb side plate, 3U (slides into the KWS leg slots)",
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Flat on the bed; no supports" };
+            double hd = c.SidePlateD / 2, h = c.SidePlateH;
+            p.Boss(R, c.SideHoneyX, c.SideHoneyX + c.SidePlateT, Loop.ChamferRect(-hd, 0, hd, h, 1));
+            p.CutOut(R, c.SideHoneyX - 1, c.SideHoneyX + c.SidePlateT + 1,
+                     HexGrid(c, -hd + c.HexBorder, c.HexBorderV, hd - c.HexBorder, h - c.HexBorderV).ToArray());
+            int n = (int)Math.Round(c.RackU / 3);
+            double gap = (3 * c.UnitHeight - h) / 2, zc = -c.KwsD / 2;
+            for (int k = 0; k < n; k++)
+                foreach (int t in new[] { 0, 1 })
+                    p.Instances.Add(new[] { 0, c.RackBottom + k * 3 * c.UnitHeight + gap, zc, t });
+            return p;
+        }
+
+        // Flat-topped hexagons, HexAF across the flats and HexWeb apart, centred in the box (u0, v0)-(u1, v1); only whole ones.
+        public static IEnumerable<Loop> HexGrid(Cfg c, double u0, double v0, double u1, double v1)
+        {
+            double pitch = c.HexAF + c.HexWeb, r = c.HexAF / Math.Sqrt(3), du = pitch * Math.Sqrt(3) / 2;
+            int nu = (int)Math.Floor((u1 - u0 - 2 * r) / du) + 1, nv = (int)Math.Floor((v1 - v0 - c.HexAF) / pitch) + 1;
+            double uc = (u0 + u1) / 2 - (nu - 1) * du / 2, vc = (v0 + v1) / 2 - (nv - 1) * pitch / 2;
+            for (int i = 0; i < nu; i++)
+                for (int j = -1; j <= nv; j++)
+                {
+                    double u = uc + i * du, v = vc + j * pitch + (i % 2 == 1 ? pitch / 2 : 0);
+                    if (v - c.HexAF / 2 < v0 - 1e-6 || v + c.HexAF / 2 > v1 + 1e-6) continue;
+                    yield return Loop.Poly(Enumerable.Range(0, 6).Select(k => new[] { u + r * Math.Cos(k * Math.PI / 3), v + r * Math.Sin(k * Math.PI / 3) }));
+                }
+        }
+
+        // Cable clip for the rear legs: a plate on the rail insert (one M5) and a J hook that holds a bundle of up to
+        // four Cat6 leads (16 x 21 mm inside), open on the rack-centre side so leads push in. Origin: the insert hole
+        // on the rear rail face, +z forward.
+        static PartDef CableClip(Cfg c)
+        {
+            var p = new PartDef { Name = "CABLE_CLIP", Description = "Cable clip for the rear legs (XGS leads)", Material = "PETG",
+                                  Color = "#f7b600", PrintNote = "On its side (hook profile flat); no supports" };
+            p.Boss(F, 0, 4, Loop.ChamferRect(-8, -10, 8, 10, 1));
+            p.CutOut(F, -1, 5, Loop.Circle(0, 0, c.M5Clear / 2));
+            p.Boss(T, -6, 6, Loop.Poly(new[] { new[] { -8.0, 3.99 }, new[] { -5.0, 3.99 }, new[] { -5.0, 25 }, new[] { 11.0, 25 },
+                new[] { 11.0, 16 }, new[] { 14.0, 16 }, new[] { 14.0, 28 }, new[] { -8.0, 28 } }));
+            double z = -(c.KwsD - c.KwsLegD);
+            foreach (var u in c.ClipUs.Split(',').Select(t => int.Parse(t.Trim())))
+                p.Instances.Add(new[] { -c.HoleSpacing / 2, c.UBottom(u) + c.UnitHeight / 2, z, 0 });
+            return p;
+        }
+
+        // Cable bridge over the switch: a plate that lies on the switch's left end from just behind its ports to the
+        // back of the shelf, with three open hooks, and a leg down to the KWS base shelf at the back (zip-tie it through
+        // the shelf slots). The XGS leads come down the clips, run along it and drop into the ports.
+        static PartDef SwitchCableBridge(Cfg c)
+        {
+            var p = new PartDef { Name = "SWITCH_CABLE_BRIDGE", Description = "Cable bridge over the switch (XGS leads to its ports)",
+                                  Material = "PETG", Color = "#f7b600", PrintNote = "Plate down, hooks up; no supports" };
+            double shelf = c.RackBottom + c.KwsBaseTop, top = shelf + c.SwH + 0.5, t = c.BridgeT;
+            double x0 = c.BridgeX - c.BridgeW / 2, x1 = c.BridgeX + c.BridgeW / 2;
+            double zf = -c.KwsLegD - 1 - 8, zr = -(c.KwsD - c.KwsLegD) + 6;   // front end 8 mm behind the switch front; back
+            p.Boss(T, top, top + t, Loop.ChamferRect(x0, zr, x1, zf, 1));
+            p.Boss(F, zr, zr + t, Loop.Rect(x0, shelf, x1, top + 0.01));
+            p.Boss(T, shelf, shelf + t, Loop.Rect(x0, zr, x1, zr + 14));
+            p.CutOut(T, shelf - 1, shelf + t + 1, Loop.Slot((x0 + x1) / 2, zr + 9, 10, 3.5));
+            foreach (double zh in new[] { zf - 20, (zf + zr) / 2, zr + 25 })
+                p.Boss(F, zh - 6, zh + 6, Loop.Poly(new[] { new[] { x0, top + t - 0.01 }, new[] { x0 + 3, top + t - 0.01 }, new[] { x0 + 3, top + t + 13 },
+                    new[] { x1 - 3, top + t + 13 }, new[] { x1 - 3, top + t + 7 }, new[] { x1, top + t + 7 }, new[] { x1, top + t + 16 }, new[] { x0, top + t + 16 } }));
+            return p;
+        }
+
         static PartDef SwitchBay(Cfg c)
         {
             // Its flanges start above the KWS base shelf, which reaches forward to just behind the panel.

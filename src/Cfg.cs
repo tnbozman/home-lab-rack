@@ -63,11 +63,13 @@ namespace RackBuilder
 
         // ---- Devices (Sophos operating instructions)
         public double XgsW = 200, XgsD = 180, XgsH = 44;      // XGS 88w
-        // XGS 88w antennas: two RP-SMA dipoles on its back panel, which faces the rack front. Estimated sizes: check
-        // yours. Pose 1 = hinged straight up in front of the rack, 0 = straight out forward.
+        // XGS 88w: front to the rack front, ports and antennas to the back, on its own 2U shelf (XGS_SHELF_2U) that
+        // screws to the front and rear rails. Antennas: two RP-SMA dipoles on its back panel. Estimated sizes: check
+        // yours. Pose 0 = straight out the back (default: hinged up they hit the top fan plate), 1 = hinged up.
         public double XgsAntennaX = 80;        // connector centre from the XGS centre line, each side
         public double XgsAntennaY = 22;        // connector centre above the XGS bottom
-        public double XgsAntennaL = 190, XgsAntennaD = 10, XgsAntennaUp = 1;
+        public double XgsAntennaL = 190, XgsAntennaD = 10, XgsAntennaUp = 0;
+        public double ShelfFloorY = 2, ShelfFloorT = 3, ShelfLipH = 8, ShelfLipT = 3, ShelfRearTabW = 22, ShelfRearT = 4;
         public double SwW = 240, SwD = 105, SwH = 27;         // CS101-8
 
         // ---- Switch drawer (in the bottom end frame) and top cap (in the top one): both hang between the side
@@ -136,6 +138,14 @@ namespace RackBuilder
         public double RailBottom = 34.6;        // KWS: bottom of the lowest U above the floor (the base legs)
         // KWS Rack v2, measured from its 9U assembly STEP. The stand-in frame (drawn when no KWS files are placed)
         // uses the same sizes: four legs that are the rails, M5 inserts in their front faces.
+        // Honeycomb side plates: drop-in replacements for KWS's 3U side plates (199 x 131 x 3, slid down the slot in the
+        // legs' side faces, held by KWS side clips). SideHoneyX is the plate's inner face from the rack centre.
+        public double SideHoney = 1, SidePlateD = 199, SidePlateH = 131, SidePlateT = 3, SideHoneyX = 136.45;
+        public double HexAF = 14, HexWeb = 2.5, HexBorder = 10, HexBorderV = 7;   // hex across flats, web, solid edges
+        // XGS cables (up to 4: LAN1 to switch port 1 ...): from the XGS's back down the left rear leg in CABLE_CLIPs, then
+        // forward over the switch in SWITCH_CABLE_BRIDGE to its front ports. ClipUs: the U of each clip (middle hole).
+        public string ClipUs = "3,4,7";
+        public double BridgeW = 24, BridgeT = 3, BridgeX = -106;   // bridge width, plate, centre x (over the switch's left end)
         public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
         public double KwsD = 260;               // front of the front legs to the back of the rear legs
         public double KwsRing = 34;             // how far the legs' end connectors run past the rack units

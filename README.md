@@ -26,7 +26,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | U | What |
 | --- | --- |
 | Top | 120 mm top fan plate (a KWS remix, placed from `accessories/top-fan-plate-120mm.stl`) with a slow fan on its shroud; RP-SMA bulkheads for the XGS antennas still to place |
-| U1-U2 | XGS 88w, mounted back to front, so its two antennas (`REF_XGS_ANTENNA`, estimated sizes) stand up in front of the rack (ears still to come) |
+| U1-U2 | XGS 88w on `XGS_SHELF_2U` (front panel with an LED window, floor to the rear rail, rear tabs). Ports and antennas face the back; the antennas (`REF_XGS_ANTENNA`, estimated sizes) point straight out the back, because hinged up they hit the top fan plate |
 | U3 | 12-port keystone patch panel (parametric OpenSCAD panel, placed from `accessories/keystone/`) |
 | U4 | SDR sled: 2 x PlutoSky R1 and 1 x RTL-SDR V3 |
 | U5-U6 | 8-bay snap-in Pi cluster (a KWS remix, files in `pi-cluster/`): four Pi 5 mounts with handles, four grill blanks, back panel and PSU shelf |
@@ -39,6 +39,10 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | --- | --- | --- | --- |
 | `SDR_SLED_1U` | 1 | Tray with a pocket for each SDR, RF end through a faceplate window, held by a hook-and-loop strap; power and data off the back | PETG, tray floor down |
 | `PI_BLADE_FRAME_2U`, `PI_SLED` | off on KWS | Our own Pi blades; `--PiCluster 0` uses them instead of the KWS snap-in cluster | PETG |
+| `XGS_SHELF_2U` | 1 | The XGS's own shelf: front panel, hex-vented floor with side lips, rear tabs on the rear legs | PETG, standing on its face |
+| `SIDE_HONEY_3U` | 6 | Honeycomb side plates, drop-in for KWS's 3U side plates (199 x 131 x 3) | PETG, flat |
+| `CABLE_CLIP` | 3 | J-hook on a rear-leg insert (U3, U4, U7, `--ClipUs`): carries the XGS leads down the left rear leg | PETG, on its side |
+| `SWITCH_CABLE_BRIDGE` | 1 | Lies on the switch's left end with three open hooks: takes the XGS leads forward to its ports (LAN1 to port 1); zip-tie its foot to the base shelf | PETG, plate down |
 | `SWITCH_BAY_2U` | 1 | Front of the switch bay: port window and intake vents; its flanges clear the KWS base shelf | PETG, face down |
 | `BLANK_1U`, `INTAKE_VENT_1U` | optional | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
 | `REF_*` | - | Plain blocks of the devices, and the XGS antennas (`--XgsAntennaUp 0` points them straight out), for clearance checks only | Not printed |
