@@ -1,12 +1,14 @@
-# Where each KWS Rack v2 file goes in the assembly. The files themselves stay on your computer in kws/files/
-# (or --KwsDir): KWS is under the MakerWorld Exclusive License, so they are never committed.
+# Where each KWS Rack v2 file goes in the assembly. The files stay on your computer: unzip the MakerWorld
+# download into kws/files/ (git-ignored; KWS is under the MakerWorld Exclusive License, so never commit them).
 #
 # name, file, x, y, z, rx, ry, rz, color
-#   file: relative to kws/files/. Export STL from Bambu Studio if MakerWorld gave you a 3MF.
+#   file: relative to kws/files/, STEP or STL. SOLIDWORKS reads STEP; the OpenSCAD preview needs an STL beside
+#         it with the same name (python tools/step2stl.py <file.step>).
 #   x, y, z: where the file's origin goes, mm. RackBuilder axes: x right, y up, z toward the front.
 #            x = 0 is the rack centre, z = 0 the rail front face, y = RailBottom the bottom of the lowest U.
-#   rx, ry, rz: degrees, about the file's origin, x then y then z. Most STLs are Z-up: rx = -90 stands them up.
+#   rx, ry, rz: degrees, about the file's origin, x then y then z. KWS files are Z-up: rx = -90 stands them up.
 #   The same name on several lines places the same file again.
 #
-# Placements are filled in once the KWS files have been measured. Example of the format:
-# KWS_BASE_6U, KWS v2 6U base.stl, 0, 0, 0, -90, 0, 0, #8a9099
+# KWS's own 9U assembly (6U base + 3U extension). Its origin is the rack centre, front face of the front legs,
+# bottom of the lowest U, so it only needs standing up and lifting onto its base legs (RailBottom = 34.6).
+KWS_RACK_9U, STEP files - for remixes/full-rack-assembled-9u.step, 0, 34.6, 0, -90, 0, 0, #8a9099

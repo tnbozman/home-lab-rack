@@ -29,7 +29,9 @@ namespace RackBuilder
             {
                 // KWS frame: the drawer and cap are designed to hang in RackBuilder's own end frames, so they wait
                 // until they are fitted to KWS. The switch block shows where the drawer goes.
-                list.RemoveAll(q => q.Name == "SWITCH_BASE" || q.Name == "TOP_CAP");
+                list.RemoveAll(q => q.Name == "SWITCH_BASE" || q.Name == "TOP_CAP" || (q.Name == "BLANK_1U" && c.BlankU < 1)
+                                    || ((q.Name == "INTAKE_VENT_1U" || q.Name == "FAN_PANEL_1U") && c.FanU < 1));
+                if (c.SwitchBayU >= 1) list.Add(SwitchBay(c));
                 var lib = Library.Load(c);
                 list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
                 return list;
@@ -75,15 +77,16 @@ namespace RackBuilder
 
         // A plain n-U faceplate: front face at z = 0, back at -PanelT, bottom of its rack unit at y = 0.
         // Slotted rail holes, and two flanges behind it just inside the rail opening to stiffen it.
-        static PartDef Panel(Cfg c, string name, int u, string description)
+        static PartDef Panel(Cfg c, string name, int u, string description, double flangeFrom = 0)
         {
             double h = u * c.UnitHeight, g = c.PanelGap / 2, w = c.PanelWidth / 2;
             var p = new PartDef { Name = name, Description = description, Material = "PETG",
                                   PrintNote = "Face down, flanges up, no supports" };
             p.Boss(F, -c.PanelT, 0, Loop.ChamferRect(-w, g, w, h - g, c.Chamfer));
             double fo = c.RailOpening / 2 - 0.6, fi = fo - c.FlangeT;
-            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(-fo, g + 2, -fi, h - g - 2));
-            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(fi, g + 2, fo, h - g - 2));
+            double f0 = Math.Max(g + 2, flangeFrom);
+            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(-fo, f0, -fi, h - g - 2));
+            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(fi, f0, fo, h - g - 2));
             var holes = new List<Loop>();
             foreach (double y in PanelHoleYs(c, u))
                 foreach (double s in new[] { -1.0, 1.0 })
@@ -320,6 +323,8 @@ namespace RackBuilder
             foreach (double sx in new[] { -1.0, 1.0 })
                 foreach (double z in new[] { 0.0, zb + d })
                     p.Boss(T, y0, y1, Loop.ChamferRect(Lo(sx * x0, sx * x1), z - d, Hi(sx * x0, sx * x1), z, c.Chamfer));
+            // The heavy-duty base shelf between the legs, the bottom of the lowest U.
+            p.Boss(T, c.RackBottom, c.RackBottom + c.KwsBaseTop, Loop.Rect(-x1 + 17.4, zb + 4, x1 - 17.4, -3));
             var holes = new List<Loop>();
             for (int k = 0; k < (int)c.RackU; k++)
                 foreach (double y in new[] { 6.35, 22.225, 38.1 })
@@ -560,7 +565,26 @@ namespace RackBuilder
         {
             var p = new PartDef { Name = "REF_CS101_8", Description = "Sophos CS101-8 (reference only)", Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.SwD, 0, Loop.Rect(-c.SwW / 2, 0, c.SwW / 2, c.SwH));
-            p.At = new[] { 0, c.BaseFloor, c.SkelFront - c.SwClr / 2 };
+            p.At = c.OwnFrame >= 1 ? new[] { 0, c.BaseFloor, c.SkelFront - c.SwClr / 2 }
+                                   : new[] { 0, c.RackBottom + c.KwsBaseTop, -c.KwsLegD - 1 };
+            return p;
+        }
+
+        // KWS: the CS101-8 is wider than the rail opening, so it sits on the KWS base shelf behind the front legs.
+        // This 2U panel covers U8-U9 in front of it: a window at the switch's ports for the patch leads, and the
+        // standard vents either side, which are also the rack's air intake.
+        public static double BayWindowW(Cfg c) { return c.RailOpening - 2 * c.FlangeT - 14; }
+        static PartDef SwitchBay(Cfg c)
+        {
+            // Its flanges start above the KWS base shelf, which reaches forward to just behind the panel.
+            var p = Panel(c, "SWITCH_BAY_2U", 2, "Switch bay front, 2U: port window and intake vents", c.KwsBaseTop + 1);
+            double y0 = c.KwsBaseTop - 1, y1 = c.KwsBaseTop + c.SwH + 2, w = BayWindowW(c) / 2;
+            p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-w, y0, w, y1, c.Chamfer));
+            double ventY = (y1 + 2 * c.UnitHeight) / 2;
+            if (2 * c.UnitHeight - c.PanelGap / 2 - y1 >= c.VentSlotD + 6)
+                p.CutOut(F, -c.PanelT - 1, 1, VentGrid(c, c.RailOpening / 2 - c.FlangeT - 6, ventY, 1).ToArray());
+            p.CutOut(F, -c.PanelT - 1, 1, VentGrid(c, c.RailOpening / 2 - c.FlangeT - 6, (c.PanelGap / 2 + y0) / 2, 1).ToArray());
+            p.At[1] = c.UBottom((int)c.SwitchBayU + 1);
             return p;
         }
     }

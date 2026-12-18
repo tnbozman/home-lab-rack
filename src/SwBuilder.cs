@@ -113,7 +113,7 @@ namespace RackBuilder
         }
 
         // ------------------------------------------------------------ library parts (KWS)
-        // Opens an STL as a graphics body in mm and saves it as a part next to the generated ones.
+        // Opens a STEP, or an STL as a graphics body in mm, and saves it next to the generated parts.
         static string ImportPart(SldWorks app, PartDef d, string dir)
         {
             Console.WriteLine(d.Name + ": importing " + d.ImportFile);
@@ -125,7 +125,9 @@ namespace RackBuilder
             if (m == null) throw new Exception("Could not import " + d.ImportFile + " (error " + err + ")");
             string sub = Path.Combine(dir, "library");
             Directory.CreateDirectory(sub);
-            string path = Path.Combine(sub, d.Name + ".SLDPRT");
+            // A STEP assembly (such as KWS's full-rack file) comes in as an assembly: keep it as a subassembly.
+            bool asm = m.GetType() == (int)swDocumentTypes_e.swDocASSEMBLY;
+            string path = Path.Combine(sub, d.Name + (asm ? ".SLDASM" : ".SLDPRT"));
             SaveDoc(m, path);
             app.CloseDoc(m.GetTitle());
             return path;
@@ -302,7 +304,8 @@ namespace RackBuilder
             foreach (var d in parts)
             {
                 int err = 0, warn = 0;
-                if (app.OpenDoc6(paths[d.Name], (int)swDocumentTypes_e.swDocPART, (int)swOpenDocOptions_e.swOpenDocOptions_Silent, "", ref err, ref warn) == null)
+                var type = paths[d.Name].EndsWith(".SLDASM", StringComparison.OrdinalIgnoreCase) ? swDocumentTypes_e.swDocASSEMBLY : swDocumentTypes_e.swDocPART;
+                if (app.OpenDoc6(paths[d.Name], (int)type, (int)swOpenDocOptions_e.swOpenDocOptions_Silent, "", ref err, ref warn) == null)
                     throw new Exception("Could not open " + paths[d.Name] + " (error " + err + ")");
             }
             Console.WriteLine("Building assembly");

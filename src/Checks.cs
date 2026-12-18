@@ -54,7 +54,9 @@ namespace RackBuilder
                     used[k] = what;
                 }
             };
-            take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, "Pi blades"); take(c.BlankU, 1, "blank"); take(c.FanU, 1, "intake panel");
+            take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, "Pi blades"); if (c.BlankU >= 1) take(c.BlankU, 1, "blank");
+            if (c.FanU >= 1) take(c.FanU, 1, "intake panel");
+            if (c.OwnFrame < 1 && c.SwitchBayU >= 1) take(c.SwitchBayU, 2, "switch bay");
             need(c.XgsW <= c.RailOpening - 2 * c.FlangeT - 2, string.Format(
                 "XGS 88w ({0:F0} mm) doesn't fit between the panel flanges ({1:F1} mm).", c.XgsW, c.RailOpening - 2 * c.FlangeT));
             need(c.XgsH <= 2 * c.UnitHeight - 2, "XGS 88w is taller than 2U.");
@@ -92,8 +94,13 @@ namespace RackBuilder
                 double span = c.KwsD - c.KwsLegD;
                 need(span >= c.XgsD + c.PanelT, string.Format(
                     "The KWS rear legs are {0:F0} mm behind the rail front; the XGS 88w needs {1:F0}. Check --KwsD.", span, c.XgsD + c.PanelT));
+                // The CS101-8 on the KWS base, behind the front legs: it must fit between the side connectors,
+                // stay under U7, and its ports must show through the bay window.
+                need(c.SwW / 2 + 1 <= Parts.KwsHalfW(c) - 15.1, "The CS101-8 doesn't fit between the KWS side connectors.");
+                need(c.KwsBaseTop + c.SwH + 2 <= 2 * c.UnitHeight - c.PanelGap, "The CS101-8 on the KWS base is taller than the 2U switch bay.");
+                need(c.SwitchBayU + 1 == c.RackU || c.SwitchBayU < 1, "The switch bay has to be the bottom two U, on the KWS base.");
+                need(Parts.BayWindowW(c) >= 160, "The switch bay window is too narrow for the ports.");
                 need(c.HoleSpacing / 2 - 3.2 >= c.RailOpening / 2 + 2 && c.HoleSpacing / 2 + 3.2 <= Parts.KwsHalfW(c) - 2, "The insert holes don't fit in the KWS legs. Check --KwsLegW.");
-                need(c.RailBottom - c.KwsRing >= c.BaseH, "The switch drawer doesn't fit under the KWS frame. Raise --RailBottom.");
             }
             if (c.OwnFrame >= 1)
             {

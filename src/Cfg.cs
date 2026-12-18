@@ -116,20 +116,22 @@ namespace RackBuilder
         public double XgsU = 1;                // 2U: U1-U2
         public double SdrU = 4;
         public double PiU = 5;                 // 2U: U5-U6
-        public double BlankU = 7;              // spare U, solid blank so air can't short-circuit
-        public double FanU = 9;                // the intake panel (U8 is the PDU)
+        public double BlankU = 0;              // spare U for a solid blank; 0 = none (U7 is the PDU on KWS)
+        public double FanU = 0;                // 1U intake panel; 0 = none (on KWS the switch bay takes in air)
+        public double SwitchBayU = 8;          // KWS: 2U, U8-U9, the CS101-8 on the KWS base behind a vented panel
 
         public bool Preview, Scad;
 
         // ---- Frame. 0 (default): the KWS Rack v2 frame and accessories, placed from your own files by
         // kws/layout.csv (--KwsDir, --KwsLayout). 1: RackBuilder's own printed frame (see Parts.cs).
         public double OwnFrame = 0;
-        public double RailBottom = 63;          // KWS: bottom of the lowest U above the floor; the switch drawer is under the frame
-        // Stand-in KWS frame, drawn when no KWS files are placed: four vertical legs that are the rails, M5
-        // inserts in their front faces (the rear pair is a second rail inside the rack). Sizes are guesses.
-        public double KwsLegW = 20, KwsLegD = 20;   // leg section: x (from the 10-inch opening outward), z
-        public double KwsD = 250;               // front of the front legs to the back of the rear legs
-        public double KwsRing = 20;             // how far the legs run past the lowest and highest U
+        public double RailBottom = 34.6;        // KWS: bottom of the lowest U above the floor (the base legs)
+        // KWS Rack v2, measured from its 9U assembly STEP. The stand-in frame (drawn when no KWS files are placed)
+        // uses the same sizes: four legs that are the rails, M5 inserts in their front faces.
+        public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
+        public double KwsD = 260;               // front of the front legs to the back of the rear legs
+        public double KwsRing = 34;             // how far the legs' end connectors run past the rack units
+        public double KwsBaseTop = 30;          // top of the heavy-duty base shelf above the lowest U's bottom
         public string KwsDir = "kws/files";     // your downloaded KWS STLs; never committed
         public string KwsLayout = "kws/layout.csv";
 

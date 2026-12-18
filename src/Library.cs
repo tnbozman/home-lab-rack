@@ -14,7 +14,7 @@ namespace RackBuilder
         // layout.csv: one placement per line, '#' starts a comment.
         //   name, file, x, y, z, rx, ry, rz, color
         // name: a part name (letters, digits, _); the same name on several lines places the same file again.
-        // file: relative to the library folder (--KwsDir). Rotations in degrees, applied x then y then z, about the
+        // file: relative to the library folder (--KwsDir): STEP or STL. Rotations in degrees, applied x then y then z, about the
         // file's own origin, before the move. RackBuilder axes: x right, y up, z toward the front; the rail front
         // face is z = 0, x = 0 is the rack centre and y = RailBottom is the bottom of the lowest U.
         public static List<PartDef> Load(Cfg c)
@@ -38,13 +38,24 @@ namespace RackBuilder
                 {
                     if (!File.Exists(path)) { Console.WriteLine("Library file missing, skipped: " + path); continue; }
                     p = new PartDef { Name = f[0], Description = "KWS: " + Path.GetFileName(path), Printed = false,
-                                      Material = "from KWS", ImportFile = path, Color = f.Length > 8 && f[8].Length > 0 ? f[8] : "#8a9099" };
+                                      Material = "from KWS", ImportFile = path, MeshFile = MeshFor(path),
+                                      Color = f.Length > 8 && f[8].Length > 0 ? f[8] : "#8a9099" };
+                    if (p.MeshFile == null) Console.WriteLine("No STL beside " + Path.GetFileName(path) + ": the OpenSCAD preview leaves it out (tools/step2stl.py makes one).");
                     parts[f[0]] = p;
                     order.Add(p);
                 }
                 p.Instances.Add(new[] { v[0], v[1], v[2], 0, v[3], v[4], v[5] });
             }
             return order;
+        }
+
+        // The mesh for sizes and the OpenSCAD preview: the file itself if it is an STL, else an STL beside it with
+        // the same name (tools/step2stl.py writes one from a STEP). SOLIDWORKS imports the file itself.
+        static string MeshFor(string path)
+        {
+            if (path.EndsWith(".stl", StringComparison.OrdinalIgnoreCase)) return path;
+            string stl = Path.ChangeExtension(path, ".stl");
+            return File.Exists(stl) ? stl : null;
         }
 
         // Bounding box of an STL (binary or ASCII), in its own coordinates: minx, miny, minz, maxx, maxy, maxz.

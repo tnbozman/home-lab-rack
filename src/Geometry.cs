@@ -96,7 +96,8 @@ namespace RackBuilder
             return Instances.Count > 0 ? Instances : new List<double[]> { new[] { At[0], At[1], At[2], 0 } };
         }
         public string Color = "#f7b600";
-        public string ImportFile;              // a library part (KWS): drawn from this file, no Ops
+        public string ImportFile;              // a library part (KWS): drawn from this file (STEP or STL), no Ops
+        public string MeshFile;                // its STL, for sizes and OpenSCAD; null if there is none
 
         // A placement is { x, y, z, turn } or { x, y, z, turn, rx, ry, rz } (degrees, library parts).
 
@@ -108,7 +109,7 @@ namespace RackBuilder
         // Bounding box of the bosses (cuts never make a part bigger).
         public double[] Box()
         {
-            if (ImportFile != null) return Library.StlBox(ImportFile);
+            if (ImportFile != null) return MeshFile != null ? Library.StlBox(MeshFile) : new double[6];
             var bs = Ops.Where(o => !o.Cut).Select(o => o.Box()).ToList();
             return new[] { bs.Min(b => b[0]), bs.Min(b => b[1]), bs.Min(b => b[2]), bs.Max(b => b[3]), bs.Max(b => b[4]), bs.Max(b => b[5]) };
         }

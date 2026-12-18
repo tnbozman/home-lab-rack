@@ -44,7 +44,7 @@ namespace RackBuilder
             sb.AppendLine("module " + p.Name + "() {");
             if (p.ImportFile != null)
             {
-                sb.AppendLine("  import(\"" + p.ImportFile.Replace("\\", "/") + "\");");
+                if (p.MeshFile != null) sb.AppendLine("  import(\"" + p.MeshFile.Replace("\\", "/") + "\");");
                 sb.AppendLine("}");
                 return sb.ToString();
             }
