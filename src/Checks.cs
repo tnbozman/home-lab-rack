@@ -88,11 +88,12 @@ namespace RackBuilder
 
             if (c.OwnFrame < 1)
             {
-                // Stand-in KWS frame: gear between the front and rear rails must fit their spacing.
-                double span = -(Parts.RearRailZ(c) + 16);
+                // Stand-in KWS frame: gear behind the front panel must fit in front of the rear legs.
+                double span = c.KwsD - c.KwsLegD;
                 need(span >= c.XgsD + c.PanelT, string.Format(
-                    "The KWS rails are {0:F0} mm apart front to back; the XGS 88w needs {1:F0}. Check --KwsD.", span, c.XgsD + c.PanelT));
-                need(c.KwsW / 2 - c.KwsLeg >= c.PanelWidth / 2, "The KWS legs are inside the 254 mm panel width. Check --KwsW and --KwsLeg.");
+                    "The KWS rear legs are {0:F0} mm behind the rail front; the XGS 88w needs {1:F0}. Check --KwsD.", span, c.XgsD + c.PanelT));
+                need(c.HoleSpacing / 2 - 3.2 >= c.RailOpening / 2 + 2 && c.HoleSpacing / 2 + 3.2 <= Parts.KwsHalfW(c) - 2, "The insert holes don't fit in the KWS legs. Check --KwsLegW.");
+                need(c.RailBottom - c.KwsRing >= c.BaseH, "The switch drawer doesn't fit under the KWS frame. Raise --RailBottom.");
             }
             if (c.OwnFrame >= 1)
             {
