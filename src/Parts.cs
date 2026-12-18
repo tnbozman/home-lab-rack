@@ -307,7 +307,9 @@ namespace RackBuilder
         // ---------------------------------------------------------------- KWS stand-in
         // A plain model of the KWS Rack v2 frame from a few sizes (KwsW, KwsD, KwsLeg, KwsBar), drawn when no
         // KWS files are placed: four corner legs flush with the panel faces, side and back bars at the bottom,
-        // the section joint and the top, and 10-inch rails with the EIA holes. Reference only.
+        // the section joint and the top, and front and rear 10-inch rails with the EIA holes. Reference only.
+        // Back face of the stand-in's rear rails: just inside the rear legs.
+        public static double RearRailZ(Cfg c) { return c.PanelT - c.KwsD + c.KwsLeg; }
         static PartDef KwsStandIn(Cfg c)
         {
             var p = new PartDef { Name = "REF_KWS_FRAME", Description = "KWS Rack v2 frame, stand-in from measured sizes (reference only)",
@@ -322,17 +324,19 @@ namespace RackBuilder
                     p.Boss(R, Lo(sx * hw, sx * (hw - L)), Hi(sx * hw, sx * (hw - L)), Loop.Rect(zb + L - 0.01, y, zf - L + 0.01, y + b));
                 p.Boss(F, zb, zb + L, Loop.Rect(-hw + L - 0.01, y, hw - L + 0.01, y + b));
             }
-            // Rails: from the inner faces of the front legs in to the 10-inch opening, holes three per U.
-            foreach (double sx in new[] { -1.0, 1.0 })
-            {
-                p.Boss(T, c.RackBottom, c.RackTop, Loop.Rect(Lo(sx * c.RailOpening / 2, sx * (hw - L + 0.01)), -16, Hi(sx * c.RailOpening / 2, sx * (hw - L + 0.01)), 0));
-            }
+            // Rails, front and back: from the inner faces of the legs in to the 10-inch opening, M5 holes three per
+            // U. The rear rails face the back, their back face RearRailZ from the rail front (z = 0).
             var holes = new List<Loop>();
             for (int k = 0; k < (int)c.RackU; k++)
                 foreach (double y in new[] { 6.35, 22.225, 38.1 })
                     foreach (double sx in new[] { -1.0, 1.0 })
                         holes.Add(Loop.Circle(sx * c.HoleSpacing / 2, c.RackBottom + k * c.UnitHeight + y, 2.5));
-            p.CutOut(F, -17, 1, holes.ToArray());
+            foreach (double z0 in new[] { -16.0, RearRailZ(c) })
+            {
+                foreach (double sx in new[] { -1.0, 1.0 })
+                    p.Boss(T, c.RackBottom, c.RackTop, Loop.Rect(Lo(sx * c.RailOpening / 2, sx * (hw - L + 0.01)), z0, Hi(sx * c.RailOpening / 2, sx * (hw - L + 0.01)), z0 + 16));
+                p.CutOut(F, z0 - 1, z0 + 17, holes.ToArray());
+            }
             return p;
         }
 

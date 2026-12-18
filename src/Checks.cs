@@ -86,6 +86,14 @@ namespace RackBuilder
                 need(c.SledL >= 85 + c.PiFrontInset && c.SledL <= c.GuideDepth, "SledL must hold the 85 mm board and fit the guides (GuideDepth).");
             }
 
+            if (c.OwnFrame < 1)
+            {
+                // Stand-in KWS frame: gear between the front and rear rails must fit their spacing.
+                double span = -(Parts.RearRailZ(c) + 16);
+                need(span >= c.XgsD + c.PanelT, string.Format(
+                    "The KWS rails are {0:F0} mm apart front to back; the XGS 88w needs {1:F0}. Check --KwsD.", span, c.XgsD + c.PanelT));
+                need(c.KwsW / 2 - c.KwsLeg >= c.PanelWidth / 2, "The KWS legs are inside the 254 mm panel width. Check --KwsW and --KwsLeg.");
+            }
             if (c.OwnFrame >= 1)
             {
                 // Frame: skeleton.

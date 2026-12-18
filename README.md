@@ -11,7 +11,7 @@ KWS is under the MakerWorld Exclusive License, so its files are never committed 
 - SOLIDWORKS imports each STL as a graphics body into `out/library/` and places it in `SophosRack.SLDASM`.
 - `--scad` writes an `import()` for each one into `Assembly.scad`.
 - A file that is missing is skipped with a note, so the build still runs without them.
-- With no KWS files placed at all, RackBuilder draws a stand-in KWS frame from a few sizes instead (`--KwsW`, `--KwsD`, `--KwsLeg`, `--KwsBar`, `--KwsSplitU`, `--RailBottom`). Its defaults are guesses until measured.
+- With no KWS files placed at all, RackBuilder draws a stand-in KWS frame (front and rear 10-inch rails with M5 holes) from a few sizes instead (`--KwsW`, `--KwsD`, `--KwsLeg`, `--KwsBar`, `--KwsSplitU`, `--RailBottom`). Its defaults are guesses until measured.
 
 RackBuilder's axes: x to the right, y up, z toward the front. x = 0 is the rack centre, z = 0 the rail front face, and y = `--RailBottom` is the bottom of the lowest U.
 
@@ -83,7 +83,7 @@ Every number is a field in [`src/Cfg.cs`](src/Cfg.cs) and can be overridden with
 | --- | --- | --- |
 | `--KwsDir`, `--KwsLayout` | kws/files, kws/layout.csv | Where your KWS files are, and where they go |
 | `--RailBottom` | 43 | Height of the lowest U's bottom above the floor in the KWS frame |
-| `--KwsW`, `--KwsD`, `--KwsLeg` | 290, 250, 20 | Stand-in KWS frame: outer width, outer depth, corner leg size (guesses: measure) |
+| `--KwsW`, `--KwsD`, `--KwsLeg` | 300, 250, 20 | Stand-in KWS frame: outer width, outer depth, corner leg size (guesses: measure) |
 | `--OwnFrame` | 0 | 1 builds RackBuilder's own printed frame instead of KWS |
 | `--SwClr` | 1 | Clearance round the switch in the drawer |
 | `--Fan40Count`, `--Fan40Pitch` | 0, 48 | 40 mm fans in the bottom panel; 0 keeps it passive and quiet |
