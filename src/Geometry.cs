@@ -28,6 +28,13 @@ namespace RackBuilder
             return Poly(new[] { new[] { Math.Min(u0, u1), Math.Min(v0, v1) }, new[] { Math.Max(u0, u1), Math.Min(v0, v1) },
                                 new[] { Math.Max(u0, u1), Math.Max(v0, v1) }, new[] { Math.Min(u0, u1), Math.Max(v0, v1) } });
         }
+        // Rectangle with its corners chamfered by ch.
+        public static Loop ChamferRect(double u0, double v0, double u1, double v1, double ch)
+        {
+            double a = Math.Min(u0, u1), b = Math.Max(u0, u1), c = Math.Min(v0, v1), d = Math.Max(v0, v1);
+            return Poly(new[] { new[] { a + ch, c }, new[] { b - ch, c }, new[] { b, c + ch }, new[] { b, d - ch },
+                                new[] { b - ch, d }, new[] { a + ch, d }, new[] { a, d - ch }, new[] { a, c + ch } });
+        }
         // Rounded slot along U: centre (u, v), straight length len between the arc centres, diameter d.
         public static Loop Slot(double u, double v, double len, double d, int seg = 12)
         {
@@ -81,7 +88,13 @@ namespace RackBuilder
         public string PrintNote = "";          // orientation and supports
         public List<Op> Ops = new List<Op>();
         public double[] At = { 0, 0, 0 };      // where the part's origin sits in the assembly
-        public double[] CopiesDx = { 0 };      // one instance per entry, shifted this far in x from At
+        // Instances in the assembly: { x, y, z, turn } each, turn = 1 for a half turn about the vertical axis.
+        // Empty means one instance at At.
+        public List<double[]> Instances = new List<double[]>();
+        public List<double[]> Placements()
+        {
+            return Instances.Count > 0 ? Instances : new List<double[]> { new[] { At[0], At[1], At[2], 0 } };
+        }
         public string Color = "#f7b600";
 
         public PartDef Boss(SketchPlane p, double from, double to, params Loop[] loops)

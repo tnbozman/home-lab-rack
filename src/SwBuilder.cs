@@ -293,14 +293,15 @@ namespace RackBuilder
             var asm = (AssemblyDoc)am;
             var mu = (MathUtility)app.GetMathUtility();
             foreach (var d in parts)
-            foreach (double dx in d.CopiesDx)
+            foreach (var q in d.Placements())
             {
                 // AddComponent5 places the bounding-box centre, so insert anywhere and then set the transform.
                 Component2 comp = asm.AddComponent5(paths[d.Name],
                     (int)swAddComponentConfigOptions_e.swAddComponentConfigOptions_CurrentSelectedConfig, "", false, "", 0, 0, 0);
                 if (comp == null) throw new Exception("Could not insert " + d.Name);
+                double r = q[3] > 0 ? -1 : 1;   // half turn about the vertical axis: x -> -x, z -> -z
                 comp.Transform2 = (MathTransform)mu.CreateTransform(new double[] {
-                    1, 0, 0, 0, 1, 0, 0, 0, 1, (d.At[0] + dx) * MM, d.At[1] * MM, d.At[2] * MM, 1, 0, 0, 0 });
+                    r, 0, 0, 0, 1, 0, 0, 0, r, q[0] * MM, q[1] * MM, q[2] * MM, 1, 0, 0, 0 });
                 comp.Select4(false, null, false);
                 asm.FixComponent();
                 am.ClearSelection2(true);
@@ -318,7 +319,7 @@ namespace RackBuilder
             foreach (var p in parts.Where(p => p.Printed))
             {
                 var s = p.Size();
-                lines.Add(string.Join(",", q(p.Name + (p.CopiesDx.Length > 1 ? " x" + p.CopiesDx.Length : "")), q(p.Description), q(p.Material),
+                lines.Add(string.Join(",", q(p.Name + (p.Placements().Count > 1 ? " x" + p.Placements().Count : "")), q(p.Description), q(p.Material),
                     q(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1} x {1:F1} x {2:F1}", s[0], s[1], s[2])), q(p.PrintNote)));
             }
             File.WriteAllLines(path, lines, System.Text.Encoding.UTF8);

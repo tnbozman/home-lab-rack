@@ -1,27 +1,67 @@
 # Sophos rack: RackBuilder
 
-The custom printed parts for a 10-inch, 9U [KWS Rack v2](https://makerworld.com/en/collections/17479078-kws-rack-system) homelab rack that holds a Sophos XGS 88w and a CS101-8 switch, generated in SOLIDWORKS from C#. It works the same way as [pine-tree](https://github.com/tnbozman/pine-tree): C# owns the geometry and the checks, and SOLIDWORKS draws the parts.
+A 3D-printed, 10-inch, 9U homelab rack that holds a Sophos XGS 88w, a CS101-8 switch, two PlutoSky R1 SDRs, an RTL-SDR Blog V3 and a row of hot-swap Raspberry Pis. Every part, the frame included, is generated in SOLIDWORKS from C#. It works the same way as [pine-tree](https://github.com/tnbozman/pine-tree): C# owns the geometry and the checks, and SOLIDWORKS draws the parts.
 
-![Indicative assembly: top cap, XGS 88w block, SDR sled, Pi blade frame with four sleds, intake panel and switch base](docs/assembly.png)
+![Indicative assembly: top cap, XGS 88w block, SDR sled, Pi blade frame with four sleds, intake panel, three stacked frame modules and the switch base](docs/assembly.png)
 
-The KWS frame (a 6U base plus a 3U extension) and the LabStack keystone panel aren't generated here. Print those from their own projects. KWS is under a MakerWorld Exclusive License, so its files stay on MakerWorld and are not copied into this repo.
+## The frame
 
-**The frame sizes are placeholders until they're measured from the KWS files:** `--FrameWidth`, `--FrameDepth`, `--FrameMember` and `--FootSize` set the switch base's foot seats and the top cap's outline and lip. Panels use M5 screws into the KWS rails' heat-set inserts.
+The frame is a stack of 3U modules, three of them for 9U. Each module is a left and a right side frame: a ladder of a front post, a rear post, stringers and one diagonal. Two rear braces tie the sides together. Splice plates on the outside of the posts join one module to the next. The switch base is the bottom of the stack and the top cap closes it.
+
+Rails follow EIA-310 scaled to 10 inches: 236.525 mm between hole centres, 222.25 mm clear between the rails, holes at 6.35, 22.225 and 38.1 mm in every 44.45 mm U.
+
+**Fastener rule.** Every screw pulls its insert or nut into a printed shoulder, so tightening never pulls a part out of the plastic:
+
+- Rail inserts go in from the back of the front post, behind a 5.5 mm clearance hole. A panel screw pulls the insert forward into the post.
+- Splice inserts go in from the inside of the post, behind the splice's clearance hole.
+- The rear-post ends and the brace ends take hex nuts in slots, where an insert couldn't be set from the side the load pulls toward.
+
+**Design language.** Clean, industrial and functional: 1.5 mm chamfers on every outside corner, one vent slot shape (14 x 5 mm on a 22 x 11 mm grid) used everywhere, and parallel grille slots on a 9 mm pitch over the fan.
+
+## Layout, top to bottom
+
+| U | What |
+| --- | --- |
+| Top cap | Slow 120 mm exhaust fan (Noctua NF-A12x25 or similar), 2 RP-SMA bulkheads for the XGS antennas |
+| U1-U2 | XGS 88w, mounted back to front, antennas on RP-SMA pigtails to the top cap (ears still to come) |
+| U3 | LabStack keystone patch panel (printed from its own project) |
+| U4 | SDR sled: 2 x PlutoSky R1 and 1 x RTL-SDR V3 |
+| U5-U6 | Pi blade frame, 4 sleds |
+| U7 | Blank |
+| U8 | PDU |
+| U9 | Passive intake vent |
+| Base | CS101-8 switch drawer |
 
 ## Parts
 
-| Part | What it is | Print |
-| --- | --- | --- |
-| `SWITCH_BASE` | Drawer for the CS101-8 under the frame; the frame's feet sit in four seats on its deck | PETG, standing on its back wall, front opening up, no supports |
-| `TOP_CAP` | Plate on the frame's top supports, notched round the corner connectors, with a locating lip; 120 mm fan and 2 RP-SMA bulkheads | PETG or ASA, face down, no supports |
-| `BLANK_1U` | Solid 1U blank for the spare U7 | PETG, face down |
-| `INTAKE_VENT_1U` | Passive vented 1U intake at the bottom; the slow 120 mm fan in the top cap pulls air through it. `--Fan40Count 1-4` turns it into `FAN_PANEL_1U` with 40 mm fans, which are louder | PETG, face down |
-| `SDR_SLED_1U` | 1U tray for 2 x PlutoSky R1: each case in a pocket, SMA row through a front window, held by a hook-and-loop strap; Ethernet and USB-C power off the back | PETG, tray floor down, faceplate up |
-| `PI_BLADE_FRAME_2U` | 2U faceplate with one window and two card guides; Pis slide in on sleds from the front, hot-swap style | PETG, face down |
-| `PI_SLED` | One per Pi: vertical plate on the 58 x 49 mm hole pattern, ports to the front, grip flange to pull it out | PETG, plate flat, x4 by default |
-| `REF_XGS88W`, `REF_CS101_8`, `REF_PLUTOSKY_L/R` | Plain blocks of the devices, for clearance checks only | Not printed |
+| Part | Qty | What it is | Print |
+| --- | --- | --- | --- |
+| `SIDE_3U_L`, `SIDE_3U_R` | 3 each | Side frame of one 3U module | PETG, outer face down, no supports; then set the inserts |
+| `BRACE` | 6 | Rear cross brace, captive nuts at each end | PETG, flat on its back, nut slots up |
+| `SPLICE` | 8 | Joins two modules at a post | PETG, flat |
+| `SWITCH_BASE` | 1 | Drawer for the CS101-8, bottom of the stack, 10 mm deck | PETG, standing on its back wall, no supports |
+| `TOP_CAP` | 1 | 5 mm plate with the fan grille and antenna holes | PETG or ASA, face down |
+| `SDR_SLED_1U` | 1 | Tray with a pocket for each SDR, RF end through a faceplate window, held by a hook-and-loop strap; power and data off the back | PETG, tray floor down |
+| `PI_BLADE_FRAME_2U` | 1 | Faceplate with card guides; Pis slide in on sleds | PETG, face down |
+| `PI_SLED` | 4 | One per Pi, on the 58 x 49 mm hole pattern | PETG, plate flat |
+| `BLANK_1U`, `INTAKE_VENT_1U` | 1 each | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
+| `REF_*` | - | Plain blocks of the devices, for clearance checks only | Not printed |
 
-Still to come: the XGS 88w ears and 2U faceplate, once the side screw positions are measured.
+Still to come: the XGS 88w ears, once its side screw positions are measured.
+
+## Hardware
+
+| Item | About how many | Where |
+| --- | --- | --- |
+| M5 heat-set inserts, 7 mm OD x 8 mm long | 70 | 54 rail holes, 16 splices |
+| M5 x 16 button head screws | 60 | Panels and splices |
+| M5 x 30 socket head screws | 16 | Module ends, base and cap |
+| M5 hex nuts | 20 | Rear-post ends and braces |
+| M2.5 x 6 screws | 16 | Pis on their sleds |
+| Hook-and-loop strap, 20 mm | 3 short lengths | SDR sled |
+| 120 mm fan, slow | 1 | Top cap |
+
+Buy a few spares of each.
 
 ## Run it
 
@@ -49,17 +89,16 @@ Every number is a field in [`src/Cfg.cs`](src/Cfg.cs) and can be overridden with
 
 | Option | Default | Why change it |
 | --- | --- | --- |
-| `--FrameWidth`, `--FrameDepth` | 255, 225 | KWS frame outer size (placeholders). Change `--BaseD` with the depth |
-| `--FrameMember` | 15 | Width of the KWS legs and top rails (placeholder) |
-| `--FootSize` | 20 | Footprint of a KWS leg where it stands on the base, plus 0.5 mm |
-| `--CornerNotch` | 32 | How far the KWS top corner joints reach in from the frame corner |
+| `--FrameDepth` | 230 | Frame depth, front of rail to back of rear post |
+| `--ModuleU` | 3 | Height of one frame module; it has to fit the bed standing on its side |
 | `--SwClr` | 1 | Clearance round the switch in the drawer |
 | `--Fan40Count`, `--Fan40Pitch` | 0, 48 | 40 mm fans in the bottom panel; 0 keeps it passive and quiet |
 | `--SdrW`, `--SdrH`, `--SdrL` | 60, 30, 97 | PlutoSky case size, estimated from the vendor's CAD: measure yours |
+| `--RtlCount`, `--RtlW`, `--RtlH`, `--RtlL` | 1, 25.5, 13, 70 | RTL-SDR V3 body size, estimated: measure yours. 0 leaves it out |
 | `--PiCount`, `--PiPitch` | 4, 30 | Number of Pi sleds and their spacing (up to 6 at 30 mm) |
-| `--RackU` | 9 | Rack height in U; KWS comes in 3U steps |
+| `--RackU` | 9 | Rack height in U, in whole modules |
 
-The checks refuse anything that won't fit the P1S bed (256 mm), fans that run into the panel flanges, a switch that won't fit the drawer, a cap whose fan or antennas hit its lip, or two things in the same U.
+The checks refuse anything that won't fit the P1S bed (256 mm), fans that run into the panel flanges, a switch that won't fit the drawer, a cap whose fan or antennas hit a post, inserts without enough wall or shoulder, splices or braces that run into other fasteners, or two things in the same U.
 
 ## How the code is laid out
 

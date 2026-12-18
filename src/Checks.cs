@@ -60,8 +60,10 @@ namespace RackBuilder
             // SDR sled.
             if (c.SdrCount >= 1)
             {
-                double edge = Parts.SdrXs(c).Max() + c.SdrW / 2 + c.SdrClr + c.PocketWallT + 1 + c.StrapSlotW;
+                double edge = c.RtlCount >= 1 ? Parts.RtlX(c) + Parts.PocketHalf(c, c.RtlW) : Parts.SdrXs(c).Max() + Parts.PocketHalf(c, c.SdrW);
                 double room = c.RailOpening / 2 - 0.6 - c.FlangeT;
+                need(Parts.SdrXs(c).Min() - Parts.PocketHalf(c, c.SdrW) >= -room, "The PlutoSky pockets run past the left tray wall. Cut --SdrGap or --RtlGap.");
+                need(c.RtlCount < 1 || c.RtlWindow <= c.RtlH + 2, "RtlWindow is much taller than the RTL-SDR case.");
                 need(edge <= room, string.Format("{0:F0} SDRs reach {1:F1} mm from the centre, past the tray walls at {2:F1} mm. Cut --SdrGap or --SdrCount.", c.SdrCount, edge, room));
                 need(c.PanelGap / 2 + 1.5 + c.TrayT + c.SdrH <= c.PanelHeight(1) + c.PanelGap / 2 - 0.5,
                      string.Format("A {0:F0} mm tall SDR on the tray is taller than 1U.", c.SdrH));
@@ -82,30 +84,46 @@ namespace RackBuilder
                 need(c.SledL >= 85 + c.PiFrontInset && c.SledL <= c.GuideDepth, "SledL must hold the 85 mm board and fit the guides (GuideDepth).");
             }
 
+            // Frame.
+            need(Math.Abs(c.RackU / c.ModuleU - Math.Round(c.RackU / c.ModuleU)) < 1e-9, string.Format(
+                "RackU {0:F0} isn't a whole number of {1:F0}U modules.", c.RackU, c.ModuleU));
+            need(c.ModuleH <= c.BedX - 1, "A module side frame is taller than the bed.");
+            double railW = c.PostX1 - c.PostX0, hx = c.HoleSpacing / 2;
+            need(hx - c.InsertHoleD / 2 - c.PostX0 >= 2 && c.PostX1 - hx - c.InsertHoleD / 2 >= 2, string.Format(
+                "The rail inserts leave under 2 mm of wall in the {0:F2} mm post.", railW));
+            need(c.PostDepth - c.InsertPocket >= 4, "Under 4 mm of shoulder in front of the rail inserts.");
+            need(railW - c.InsertPocket >= 4, "Under 4 mm of shoulder outside the splice inserts.");
+            need(Parts.RearBoltZ(c) - (c.NutAF + c.NutClr) / 2 >= -c.FrameDepth + c.PostDepth / 2 + c.InsertHoleD / 2 + 1.5,
+                 "RearPostDepth is too thin for the splice insert and the end-bolt nut side by side.");
+            // Features along each post must not run into each other (y ranges from a post end).
+            double rr = c.InsertHoleD / 2, nutH = c.NutT + c.NutClr;
+            need(Parts.RailHoleYs(c).All(y => Math.Abs(y - c.SpliceY) >= 2 * rr + 1), "A splice insert runs into a rail insert.");
+            need(c.PegH + 0.4 <= 6.35 - rr - 0.5, "Peg holes reach the first rail insert.");
+
+            need(c.BraceY - c.BraceH / 2 >= c.SpliceY + rr + 1 && c.BraceY + c.BraceH / 2 <= c.ModuleH / 2,
+                 "The brace must sit between the splice insert and the middle of the module.");
+            need(c.BraceY - c.BraceH / 2 >= c.EndNutY + nutH / 2, "The brace covers the rear-post nut slot.");
+            need(2 * c.SpliceY + 2 * rr < c.ModuleH, "Splice inserts at both ends of a post overlap.");
+            need(c.LadderT >= 3 && c.LadderT <= railW, "LadderT must be 3 mm up to the post width.");
+            need(c.FrameDepth >= c.XgsD + c.PanelT + 30, string.Format(
+                "FrameDepth {0:F0} leaves under 30 mm behind the XGS for its power lead.", c.FrameDepth));
+            need(c.BraceDepth <= c.PostDepth + 2, "BraceDepth is much deeper than the rear post.");
+
             // Switch base.
             double wall = (c.BaseW - c.SwW - 2 * c.SwClr) / 2;
-            need(wall >= 2.4, string.Format("Base side walls are {0:F1} mm; need 2.4 mm. Widen --BaseW (max {1:F0} for the bed) or cut --SwClr.", wall, c.BedX - 1));
-            need(c.BaseD >= c.SwD + c.SwClr + 4 + c.BackWall + 10, "Base is too shallow for the switch, its stops and a cable gap.");
-            need(c.BaseDeck - c.FootRecess >= 2, "Deck under the foot seats is under 2 mm.");
-            need(c.CableSlotW <= c.SwW && c.CableSlotH <= c.SwH, "Cable slot is bigger than the cavity.");
-            foreach (var f in Parts.FootCentres(c))
-                need(Math.Abs(f[0]) <= c.BaseW / 2, string.Format("Foot at x = {0:F1} is off the {1:F0} mm base.", f[0], c.BaseW));
-            need(c.BaseW <= c.FrameWidth + 10, "Base is much wider than the frame.");
+            need(wall >= 2.4, string.Format("Base side walls are {0:F1} mm; need 2.4 mm. Cut --SwClr.", wall));
+            need(c.BaseD >= c.SwD + c.SwClr + 4 + 20, "Base is too shallow for the switch, its stops and room for leads.");
+            need(c.BaseDeck - c.CounterboreDepth >= 3, "Deck left above the counterbores is under 3 mm.");
 
             // Top cap.
-            need(c.CapW <= c.FrameWidth, "Top cap is wider than the frame.");
-            need(c.CornerNotch >= c.FootSize && c.CornerNotch < c.FrameDepth / 3, "CornerNotch must clear a corner connector and leave the plate whole.");
             var fc = Parts.FanCentre(c);
-            double lx = Parts.LipOuterX(c) - c.LipT, lf = Parts.LipFrontZ(c) - c.LipT, lb = Parts.LipBackZ(c) + c.LipT;
             double fr = Math.Max(c.Fan120Hole / 2, c.Fan120Screw / 2 * Math.Sqrt(2) + c.Fan120ScrewD / 2);
-            need(fr + 3 <= lx && fc[1] + fr + 3 <= lf && fc[1] - fr - 3 >= lb, "The 120 mm fan doesn't fit inside the cap's lip.");
-            need(60 + 1 <= lx && fc[1] + 60 + 1 <= lf && fc[1] - 60 - 1 >= lb,
-                 "A 120 mm fan body under the cap would hit the lip.");
-            var ants = Parts.AntennaCentres(c);
-            foreach (var a in ants)
+            need(60 + 1 <= c.PostX0 && fc[1] + 60 + 1 <= -c.PostDepth && fc[1] - 60 - 1 >= -c.FrameDepth + c.RearPostDepth,
+                 "The 120 mm fan doesn't fit between the posts under the cap.");
+            foreach (var a2 in Parts.AntennaCentres(c))
             {
-                need(Dist(a, fc) >= fr + c.AntennaHoleD / 2 + 8, "An antenna bulkhead is too close to the fan.");
-                need(Math.Abs(a[0]) + 10 <= lx && a[1] - 10 >= lb, "An antenna bulkhead is too close to the lip for its nut.");
+                need(Dist(a2, fc) >= fr + c.AntennaHoleD / 2 + 8, "An antenna bulkhead is too close to the fan.");
+                need(Math.Abs(a2[0]) + 10 <= c.PostX0 && a2[1] - 10 >= -c.FrameDepth + c.RearPostDepth, "An antenna bulkhead is too close to a post for its nut.");
             }
             return bad;
         }
