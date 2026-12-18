@@ -37,7 +37,8 @@ namespace RackBuilder
                 list.Add(XgsShelf(c));
                 list.Add(CableClip(c));
                 list.Add(SwitchCableBridge(c));
-                if (c.Laptops >= 1) { list.Add(LaptopPod(c)); list.Add(FootClamp(c)); list.Add(LaptopBlock(c, 1)); list.Add(LaptopBlock(c, -1)); }
+                if (c.Laptops >= 2) { list.Add(DockSide(c)); list.Add(DockBeam(c)); list.Add(FootClamp(c)); list.Add(DockLaptop(c, 0)); list.Add(DockLaptop(c, 1)); }
+                else if (c.Laptops >= 1) { list.Add(LaptopPod(c)); list.Add(FootClamp(c)); list.Add(LaptopBlock(c, 1)); list.Add(LaptopBlock(c, -1)); }
                 var lib = Library.Load(c);
                 list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
                 return list;
@@ -714,6 +715,59 @@ namespace RackBuilder
             // honeycomb between the feet, under the rack
             p.CutOut(T, bot - 1, top + 1, HexGrid(c, c.PodInnerX + 6, -(c.KwsD - c.KwsLegD - 14), sx - c.LipT - 6, -(c.KwsLegD + 14)).ToArray());
             p.Instances = new List<double[]> { new[] { 0, 0, 0.0, 0 }, new[] { 0, 0, -c.KwsD, 1.0 } };
+            return p;
+        }
+
+        // Laptop dock under the rack. Heights from the floor: ledge, slot, ledge, slot, wall top, beams; the rack's feet
+        // stand on the beams. DockIn: inside half-width (the wider laptop plus clearance).
+        static double DockIn(Cfg c) { return Math.Max(c.XpsH, c.SbH) / 2 + c.DockClr; }
+        static double DockWallH(Cfg c) { return 2 * (c.DockLedge + c.DockSlotH) + c.DockLedge; }
+        static double DockFloor(Cfg c) { return PodTop(c) - c.DockBeamT - DockWallH(c); }
+        static readonly double[] DockBeamZ = { -27, -233 };
+
+        // Side wall, drawn on the right (a half turn makes the left): two ledges inside, hex vents, two inserts on top.
+        static PartDef DockSide(Cfg c)
+        {
+            var p = new PartDef { Name = "DOCK_SIDE", Description = "Laptop dock side wall: two ledges, hex vents",
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Outer face down, diagonal on the bed; no supports" };
+            double y0 = DockFloor(c), xi = DockIn(c), xo = xi + c.DockWallT, d = c.KwsD, h = DockWallH(c);
+            p.Boss(T, y0, y0 + h, Loop.ChamferRect(xi, 0, xo, -d, 2));
+            foreach (double ly in new[] { 0.0, c.DockLedge + c.DockSlotH })
+                p.Boss(T, y0 + ly, y0 + ly + c.DockLedge, Loop.Rect(xi - c.DockLedgeW, 0, xi + 0.01, -d));
+            p.CutOut(R, xi - 0.01, xo + 0.01, HexGrid(c, -d + 40, y0 + 8, -40, y0 + h - 8).ToArray());
+            foreach (double z in DockBeamZ)
+                p.CutOut(T, y0 + h - 10, y0 + h + 1, Loop.Circle(xi + c.DockWallT / 2, z, c.InsertHoleD / 2));
+            p.Instances = new List<double[]> { new[] { 0, 0, 0.0, 0 }, new[] { 0, 0, -c.KwsD, 1.0 } };
+            return p;
+        }
+
+        // Beam across the walls' tops under a KWS foot: counterbored M5 into each wall, an insert for the foot clamp.
+        static PartDef DockBeam(Cfg c)
+        {
+            var p = new PartDef { Name = "DOCK_BEAM", Description = "Laptop dock beam under a KWS foot",
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Top down, diagonal on the bed; no supports" };
+            double top = PodTop(c), b = top - c.DockBeamT, xo = DockIn(c) + c.DockWallT, w = c.DockBeamW / 2, xb = DockIn(c) + c.DockWallT / 2;
+            p.Boss(T, b, top, Loop.ChamferRect(-xo, w, xo, -w, 2));
+            foreach (int sx in new[] { -1, 1 })
+            {
+                p.CutOut(T, b - 1, top + 1, Loop.Circle(sx * xb, 0, c.M5Clear / 2));
+                p.CutOut(T, top - 5.5, top + 1, Loop.Circle(sx * xb, 0, 4.6));
+                p.CutOut(T, top - 10, top + 1, Loop.Circle(sx * c.ClampX, -12, c.InsertHoleD / 2));
+            }
+            p.Instances = new List<double[]> { new[] { 0, 0, DockBeamZ[0], 0 }, new[] { 0, 0, DockBeamZ[1], 1.0 } };
+            return p;
+        }
+
+        // Laptop lying closed in a dock slot: 0 = XPS 15 9500 in the bottom slot, 1 = Surface Book in the top one.
+        static PartDef DockLaptop(Cfg c, int slot)
+        {
+            bool xps = slot == 0;
+            double l = xps ? c.XpsL : c.SbL, w = xps ? c.XpsH : c.SbH, t = xps ? c.XpsT : c.SbT;
+            var p = new PartDef { Name = xps ? "REF_XPS15_9500" : "REF_SURFACE_BOOK", Description = (xps ? "Dell XPS 15 9500" : "Surface Book") + " closed (reference only)",
+                                  Printed = false, Material = "-", Color = "#9aa3ab" };
+            double y = DockFloor(c) + c.DockLedge + slot * (c.DockLedge + c.DockSlotH);
+            p.Boss(T, y, y + t, Loop.ChamferRect(-w / 2, l / 2, w / 2, -l / 2, 4));
+            p.At = new[] { 0, 0, -c.KwsD / 2 };
             return p;
         }
 

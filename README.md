@@ -45,8 +45,10 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | `SIDE_HONEY_3U` | 6 | Honeycomb side plates, drop-in for KWS's 3U side plates (199 x 131 x 3) | PETG, flat |
 | `CABLE_CLIP` | 3 | J-hook on a rear-leg insert (U3, U4, U7, `--ClipUs`): carries the XGS leads down the left rear leg | PETG, on its side |
 | `SWITCH_CABLE_BRIDGE` | 1 | Lies on the switch's left end with three open hooks: takes the XGS leads forward to its ports (LAN1 to port 1); zip-tie its foot to the base shelf | PETG, plate down |
-| `LAPTOP_POD` | 2 | The rack stands on these: each sits under the ends of both KWS feet and has an upright slot (26 mm, lipped) for a closed laptop beside the rack. XPS 15 9500 on the right, Surface Book on the left | PETG, base down, diagonal on the bed |
-| `FOOT_CLAMP` | 4 | Strap over a KWS foot bar with a heel on the pod; one M5 into an insert in the pod | PETG, strap down |
+| `DOCK_SIDE` | 2 | Laptop dock under the rack (default, `--Laptops 2`): side walls with two ledges each, so two closed laptops lie flat, long side front to back (XPS 15 9500 below, Surface Book above), ends sticking out about 42 mm front and back | PETG, outer face down, diagonal on the bed |
+| `DOCK_BEAM` | 2 | Across the walls' tops under each KWS foot; counterbored M5 into inserts in the walls | PETG, top down, diagonal |
+| `LAPTOP_POD` | 2 (with `--Laptops 1`) | Alternative: upright laptop slots beside the rack instead of the dock | PETG, diagonal |
+| `FOOT_CLAMP` | 4 | Strap over a KWS foot bar with a heel on the dock beam (or pod); one M5 into an insert under it | PETG, strap down |
 | `SWITCH_BAY_2U` | 1 | Front of the switch bay: port window and intake vents; its flanges clear the KWS base shelf | PETG, face down |
 | `BLANK_1U`, `INTAKE_VENT_1U` | optional | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
 | `REF_*` | - | Plain blocks of the devices, and the XGS antennas (`--XgsAntennaUp 0` points them straight out), for clearance checks only | Not printed |
