@@ -5,7 +5,7 @@
 //   RackBuilder.exe [outputFolder] [--<any Cfg field> value] [--preview] [--scad]
 //   --preview  print the parameters, part sizes and checks, then stop (no SOLIDWORKS needed)
 //   --scad     also write OpenSCAD files of every part and the assembly to <outputFolder>\scad
-// The Preview build (RackBuilder.Preview.csproj) runs anywhere with .NET 8 and has no SOLIDWORKS code.
+// The Preview build (RackBuilder.Preview.csproj) runs anywhere with .NET 10 and has no SOLIDWORKS code.
 using System;
 using System.Collections.Generic;
 using System.Globalization;

@@ -71,7 +71,7 @@ namespace RackBuilder
             bool told = false;
             for (int i = 0; i < 600 && app == null; i++)
             {
-                try { app = (SldWorks)System.Runtime.InteropServices.Marshal.GetActiveObject("SldWorks.Application"); }
+                try { app = (SldWorks)GetActiveObject("SldWorks.Application"); }
                 catch (Exception)
                 {
                     if (!told)
@@ -94,6 +94,22 @@ namespace RackBuilder
             Console.WriteLine();
             app.Visible = true;
             return app;
+        }
+
+        // Marshal.GetActiveObject is gone from .NET 5 and later, so ask COM for the running object directly.
+        [System.Runtime.InteropServices.DllImport("ole32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, PreserveSig = false)]
+        static extern void CLSIDFromProgID(string progId, out Guid clsid);
+        [System.Runtime.InteropServices.DllImport("oleaut32.dll", PreserveSig = false)]
+        static extern void GetActiveObject(ref Guid clsid, IntPtr reserved,
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.IUnknown)] out object obj);
+
+        static object GetActiveObject(string progId)
+        {
+            Guid clsid;
+            CLSIDFromProgID(progId, out clsid);
+            object obj;
+            GetActiveObject(ref clsid, IntPtr.Zero, out obj);   // throws if it isn't running
+            return obj;
         }
 
         // ------------------------------------------------------------ parts
@@ -277,13 +293,14 @@ namespace RackBuilder
             var asm = (AssemblyDoc)am;
             var mu = (MathUtility)app.GetMathUtility();
             foreach (var d in parts)
+            foreach (double dx in d.CopiesDx)
             {
                 // AddComponent5 places the bounding-box centre, so insert anywhere and then set the transform.
                 Component2 comp = asm.AddComponent5(paths[d.Name],
                     (int)swAddComponentConfigOptions_e.swAddComponentConfigOptions_CurrentSelectedConfig, "", false, "", 0, 0, 0);
                 if (comp == null) throw new Exception("Could not insert " + d.Name);
                 comp.Transform2 = (MathTransform)mu.CreateTransform(new double[] {
-                    1, 0, 0, 0, 1, 0, 0, 0, 1, d.At[0] * MM, d.At[1] * MM, d.At[2] * MM, 1, 0, 0, 0 });
+                    1, 0, 0, 0, 1, 0, 0, 0, 1, (d.At[0] + dx) * MM, d.At[1] * MM, d.At[2] * MM, 1, 0, 0, 0 });
                 comp.Select4(false, null, false);
                 asm.FixComponent();
                 am.ClearSelection2(true);
@@ -301,7 +318,7 @@ namespace RackBuilder
             foreach (var p in parts.Where(p => p.Printed))
             {
                 var s = p.Size();
-                lines.Add(string.Join(",", q(p.Name), q(p.Description), q(p.Material),
+                lines.Add(string.Join(",", q(p.Name + (p.CopiesDx.Length > 1 ? " x" + p.CopiesDx.Length : "")), q(p.Description), q(p.Material),
                     q(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1} x {1:F1} x {2:F1}", s[0], s[1], s[2])), q(p.PrintNote)));
             }
             File.WriteAllLines(path, lines, System.Text.Encoding.UTF8);

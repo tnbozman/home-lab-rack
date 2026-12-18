@@ -81,6 +81,7 @@ namespace RackBuilder
         public string PrintNote = "";          // orientation and supports
         public List<Op> Ops = new List<Op>();
         public double[] At = { 0, 0, 0 };      // where the part's origin sits in the assembly
+        public double[] CopiesDx = { 0 };      // one instance per entry, shifted this far in x from At
         public string Color = "#f7b600";
 
         public PartDef Boss(SketchPlane p, double from, double to, params Loop[] loops)

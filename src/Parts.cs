@@ -17,10 +17,13 @@ namespace RackBuilder
                 SwitchBase(c),
                 TopCap(c),
                 FanPanel(c),
-                BlankPanel(c),
+                SdrSled(c),
+                PiBladeFrame(c),
                 XgsBlock(c),
+                SdrBlock(c, -1), SdrBlock(c, 1),
                 SwitchBlock(c),
             };
+            list.Add(PiSled(c));
             return list;
         }
 
@@ -94,21 +97,118 @@ namespace RackBuilder
             for (int i = 0; i < n; i++) yield return (i - (n - 1) / 2.0) * c.Fan40Pitch;
         }
 
-        // 1U blank with vent slots, for the spare U so air doesn't short-circuit.
-        static PartDef BlankPanel(Cfg c)
+        // ---------------------------------------------------------------- SDR sled, 1U
+        // A 1U faceplate with a tray behind it. Each PlutoSky lies flat in a pocket, SMA end against the faceplate,
+        // the SMA row showing through a window so feed lines plug in at the front. A hook-and-loop strap through
+        // the floor slots holds each case down. Ethernet and USB-C power come off the back.
+        public static IEnumerable<double> SdrXs(Cfg c)
         {
-            var p = Panel(c, "BLANK_VENT_1U", 1, "Vented blank, 1U");
-            var slots = new List<Loop>();
-            double half = c.RailOpening / 2 - c.FlangeT - 12;
-            int n = (int)Math.Floor(2 * half / 26);
-            for (int i = 0; i < n; i++)
+            int n = (int)c.SdrCount;
+            double pitch = c.SdrW + 2 * (c.SdrClr + c.PocketWallT) + c.SdrGap;
+            for (int i = 0; i < n; i++) yield return (i - (n - 1) / 2.0) * pitch;
+        }
+
+        static PartDef SdrSled(Cfg c)
+        {
+            var p = Panel(c, "SDR_SLED_1U", 1, (int)c.SdrCount + " x PlutoSky R1 SDR sled, 1U");
+            p.PrintNote = "Tray floor down, faceplate standing up; no supports";
+            double g = c.PanelGap / 2, fo = c.RailOpening / 2 - 0.6, z0 = -c.PanelT, z1 = -c.PanelT - c.SdrL - 6;
+            double floorY = g + 1.5;                                   // tray floor sits just above the panel's bottom edge
+            // Tray floor between the flanges, from the faceplate back.
+            p.Boss(F, z1, z0 + 0.01, Loop.Rect(-fo, floorY, fo, floorY + c.TrayT));
+            // Side walls continue the flanges back along the tray, so the tray isn't a cantilevered plate.
+            foreach (double s in new[] { -1.0, 1.0 })
+                p.Boss(F, z1, z0 + 0.01, Loop.Rect(s * fo, floorY, s * (fo - c.FlangeT), floorY + c.PocketWallH + c.TrayT));
+            double top = floorY + c.TrayT, w = c.SdrW / 2 + c.SdrClr;
+            var windows = new List<Loop>();
+            var straps = new List<Loop>();
+            foreach (double x in SdrXs(c))
             {
-                double x = (i - (n - 1) / 2.0) * 26;
-                foreach (double y in new[] { c.UnitHeight / 2 - 8, c.UnitHeight / 2 + 8 })
-                    slots.Add(Loop.Slot(x, y, 14, 5));
+                // Pocket: two side walls and a back stop.
+                foreach (double s in new[] { -1.0, 1.0 })
+                    p.Boss(F, z0 - c.SdrL - c.SdrClr - c.PocketWallT, z0 + 0.01,
+                        Loop.Rect(x + s * w, top - 0.01, x + s * (w + c.PocketWallT), top + c.PocketWallH));
+                p.Boss(F, z0 - c.SdrL - c.SdrClr - c.PocketWallT, z0 - c.SdrL - c.SdrClr,
+                    Loop.Rect(x - w - c.PocketWallT, top - 0.01, x + w + c.PocketWallT, top + c.PocketWallH));
+                double yc = top + c.SdrH / 2;
+                windows.Add(Loop.Rect(x - c.SdrW / 2 + 4, yc - c.SdrWindowH / 2, x + c.SdrW / 2 - 4, yc + c.SdrWindowH / 2));
+                foreach (double s in new[] { -1.0, 1.0 })
+                    straps.Add(Loop.Rect(x + s * (w + c.PocketWallT + 1), z0 - c.SdrL / 2 - c.StrapSlotL / 2,
+                                         x + s * (w + c.PocketWallT + 1 + c.StrapSlotW), z0 - c.SdrL / 2 + c.StrapSlotL / 2));
             }
-            p.CutOut(F, -c.PanelT - 1, 1, slots.ToArray());
-            p.At[1] = c.UBottom((int)c.BlankU);
+            p.CutOut(F, -c.PanelT - 1, 1, windows.ToArray());
+            p.CutOut(T, floorY - 1, top + 1, straps.ToArray());
+            p.At[1] = c.UBottom((int)c.SdrU);
+            return p;
+        }
+
+        // ---------------------------------------------------------------- Pi blades, 2U
+        public static IEnumerable<double> PiXs(Cfg c)
+        {
+            int n = (int)c.PiCount;
+            for (int i = 0; i < n; i++) yield return (i - (n - 1) / 2.0) * c.PiPitch;
+        }
+        public static double GuideLowY(Cfg c) { return c.PanelGap / 2 + 3; }               // bottom guide's top face
+        public static double GuideHighY(Cfg c) { return 2 * c.UnitHeight - c.PanelGap / 2 - 3; }  // top guide's bottom face
+        public static double SledH(Cfg c) { return GuideHighY(c) - GuideLowY(c) + 2 * c.GuideSlotDepth - 2 * c.GuideClr; }
+
+        // 2U faceplate with one window and two card guides behind it. Sleds slide in through the window and run
+        // in the guide slots, so any Pi can come out from the front without touching the others.
+        static PartDef PiBladeFrame(Cfg c)
+        {
+            var p = Panel(c, "PI_BLADE_FRAME_2U", 2, (int)c.PiCount + "-slot Pi blade frame, 2U");
+            p.PrintNote = "Face down, guides up; no supports";
+            double fo = c.RailOpening / 2 - 0.6, z0 = -c.PanelT, z1 = -c.PanelT - c.GuideDepth;
+            double lo = GuideLowY(c), hi = GuideHighY(c);
+            p.Boss(F, z1, z0 + 0.01, Loop.Rect(-fo, lo - c.GuideT, fo, lo));
+            p.Boss(F, z1, z0 + 0.01, Loop.Rect(-fo, hi, fo, hi + c.GuideT));
+            double wx = c.RailOpening / 2 - c.FlangeT - 2;
+            p.CutOut(F, -c.PanelT - 1, 1, Loop.Rect(-wx, lo - c.GuideSlotDepth, wx, hi + c.GuideSlotDepth));
+            double sw = c.SledT + c.GuideClr;
+            var lowSlots = PiXs(c).Select(x => Loop.Rect(x - sw / 2, z1 - 1, x + sw / 2, z0 + 1)).ToArray();
+            p.CutOut(T, lo - c.GuideSlotDepth, lo + 1, lowSlots);
+            var highSlots = PiXs(c).Select(x => Loop.Rect(x - sw / 2, z1 - 1, x + sw / 2, z0 + 1)).ToArray();
+            p.CutOut(T, hi - 1, hi + c.GuideSlotDepth, highSlots);
+            p.At[1] = c.UBottom((int)c.PiU + 1);
+            return p;
+        }
+
+        // One sled (print PiCount of them): a vertical plate that runs in the guides, four standoffs on the Pi's
+        // 58 x 49 mm hole pattern with the port edge at the front, and a grip flange to pull it out.
+        // Local axes: plate centred on x = 0, bottom edge at y = 0, front at z = 0.
+        public static PartDef PiSled(Cfg c)
+        {
+            var p = new PartDef { Name = "PI_SLED", Description = "Pi sled (print one per Pi)",
+                                  PrintNote = "Plate flat on the bed, standoffs up; no supports" };
+            double h = SledH(c), t = c.SledT / 2;
+            p.Boss(R, -t, t, Loop.Rect(-c.SledL, 0, 0, h));
+            p.Boss(F, -3, 0, Loop.Rect(-t - c.GripW, c.GuideSlotDepth + 1, t, h - c.GuideSlotDepth - 1));
+            // Pi: 85 x 56 board, holes 3.5 from the far end and from each long edge, 58 x 49 apart.
+            double zPort = -c.PiFrontInset, y0 = (h - 56) / 2;
+            var holes = new List<Loop>();
+            foreach (double zh in new[] { zPort - 85 + 3.5, zPort - 85 + 3.5 + 58 })
+                foreach (double yh in new[] { y0 + 3.5, y0 + 3.5 + 49 })
+                {
+                    p.Boss(R, t - 0.01, t + c.PiStandoffH, Loop.Circle(zh, yh, c.PiStandoffD / 2));
+                    holes.Add(Loop.Circle(zh, yh, c.PiScrewD / 2));
+                }
+            p.CutOut(R, -t - 1, t + c.PiStandoffH + 1, holes.ToArray());
+            // Lightening and airflow window behind the board.
+            p.CutOut(R, -t - 1, t + 1, Loop.Rect(zPort - 85 + 12, y0 + 12, zPort - 12, y0 + 56 - 12));
+            p.CopiesDx = PiXs(c).ToArray();
+            p.At = new[] { 0.0, c.UBottom((int)c.PiU + 1) + GuideLowY(c) - c.GuideSlotDepth + c.GuideClr, c.HrUnit - c.PanelT };
+            return p;
+        }
+
+        // PlutoSky reference blocks, in the sled's pockets.
+        static PartDef SdrBlock(Cfg c, int side)
+        {
+            var xs = SdrXs(c).ToList();
+            double x = side < 0 ? xs.First() : xs.Last();
+            var p = new PartDef { Name = side < 0 ? "REF_PLUTOSKY_L" : "REF_PLUTOSKY_R", Description = "PlutoSky R1 (reference only)",
+                                  Printed = false, Material = "-", Color = "#3a6ea5" };
+            p.Boss(F, -c.SdrL, 0, Loop.Rect(-c.SdrW / 2, 0, c.SdrW / 2, c.SdrH));
+            p.At = new[] { x, c.UBottom((int)c.SdrU) + c.PanelGap / 2 + 1.5 + c.TrayT, c.HrUnit - c.PanelT - 0.2 };
             return p;
         }
 

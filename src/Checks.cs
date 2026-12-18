@@ -52,10 +52,35 @@ namespace RackBuilder
                     used[k] = what;
                 }
             };
-            take(c.XgsU, 2, "XGS 88w"); take(c.BlankU, 1, "vented blank"); take(c.FanU, 1, "intake panel");
+            take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, "Pi blades"); take(c.FanU, 1, "intake panel");
             need(c.XgsW <= c.RailOpening - 2 * c.FlangeT - 2, string.Format(
                 "XGS 88w ({0:F0} mm) doesn't fit between the panel flanges ({1:F1} mm).", c.XgsW, c.RailOpening - 2 * c.FlangeT));
             need(c.XgsH <= 2 * c.UnitHeight - 2, "XGS 88w is taller than 2U.");
+
+            // SDR sled.
+            if (c.SdrCount >= 1)
+            {
+                double edge = Parts.SdrXs(c).Max() + c.SdrW / 2 + c.SdrClr + c.PocketWallT + 1 + c.StrapSlotW;
+                double room = c.RailOpening / 2 - 0.6 - c.FlangeT;
+                need(edge <= room, string.Format("{0:F0} SDRs reach {1:F1} mm from the centre, past the tray walls at {2:F1} mm. Cut --SdrGap or --SdrCount.", c.SdrCount, edge, room));
+                need(c.PanelGap / 2 + 1.5 + c.TrayT + c.SdrH <= c.PanelHeight(1) + c.PanelGap / 2 - 0.5,
+                     string.Format("A {0:F0} mm tall SDR on the tray is taller than 1U.", c.SdrH));
+                need(c.SdrWindowH <= c.SdrH - 2, "SdrWindowH is taller than the SDR case.");
+            }
+
+            // Pi blades.
+            if (c.PiCount >= 1)
+            {
+                double wx = c.RailOpening / 2 - c.FlangeT - 2;
+                double edge = Parts.PiXs(c).Max() + c.SledT / 2 + c.GripW;
+                need(edge <= wx && -Parts.PiXs(c).Min() + c.SledT / 2 + c.GripW <= wx, string.Format(
+                    "{0:F0} Pis at {1:F0} mm pitch need {2:F1} mm each side of the centre; the window gives {3:F1}. Cut --PiCount or --PiPitch.",
+                    c.PiCount, c.PiPitch, edge, wx));
+                need(c.PiPitch >= c.SledT + c.PiStandoffH + 1.6 + 17 + 1, string.Format(
+                    "PiPitch {0:F0} is too tight for a Pi with its USB stack (needs about {1:F0} mm).", c.PiPitch, c.SledT + c.PiStandoffH + 1.6 + 18));
+                need(Parts.SledH(c) >= 56 + 6, "The 2U sled is too short for a 56 mm Pi board.");
+                need(c.SledL >= 85 + c.PiFrontInset && c.SledL <= c.GuideDepth, "SledL must hold the 85 mm board and fit the guides (GuideDepth).");
+            }
 
             // Switch base.
             double wall = (c.BaseW - c.SwW - 2 * c.SwClr) / 2;

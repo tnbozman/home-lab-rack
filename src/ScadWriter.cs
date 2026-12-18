@@ -63,7 +63,8 @@ namespace RackBuilder
             all.AppendLine("// RackBuilder works Y up; OpenSCAD shows Z up, so turn the rack upright.");
             all.AppendLine("rotate([90,0,0]) {");
             foreach (var p in parts)
-                all.AppendLine("color(\"" + p.Color + "\") translate([" + N(p.At[0]) + "," + N(p.At[1]) + "," + N(p.At[2]) + "]) " + p.Name + "();");
+                foreach (double dx in p.CopiesDx)
+                    all.AppendLine("color(\"" + p.Color + "\") translate([" + N(p.At[0] + dx) + "," + N(p.At[1]) + "," + N(p.At[2]) + "]) " + p.Name + "();");
             all.AppendLine("}");
             File.WriteAllText(Path.Combine(dir, "Assembly.scad"), all.ToString());
             System.Console.WriteLine("Wrote OpenSCAD files to " + dir);

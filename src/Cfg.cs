@@ -60,9 +60,33 @@ namespace RackBuilder
         // ---- 1U intake at the bottom: 0 = passive vents (quiet, the default); 1-4 = that many 40 mm fans
         public double Fan40Count = 0, Fan40Pitch = 48, Fan40Hole = 38, Fan40Screw = 32, Fan40ScrewD = 3.4;
 
+        // ---- SDR sled: PlutoSky R1 (aluminium case; SMA end to the front, Ethernet and USB-C to the back).
+        // Case sizes are estimates from the vendor's CAD: measure yours and pass --SdrW, --SdrH, --SdrL.
+        public double SdrCount = 2;
+        public double SdrW = 60, SdrH = 30, SdrL = 97;
+        public double SdrGap = 20;             // between the two cases, for air
+        public double SdrClr = 0.6;            // round each case in its pocket
+        public double SdrWindowH = 14;         // window in the faceplate round the SMA row
+        public double TrayT = 2.5;             // tray floor
+        public double PocketWallH = 6, PocketWallT = 2;
+        public double StrapSlotW = 3, StrapSlotL = 22;   // hook-and-loop strap slots beside each case
+
+        // ---- Pi blades: 2U frame with card guides, Pis on vertical sleds that slide in from the front,
+        // Ethernet and USB to the front (the hot-swap idea from the MyElectronics rack and mthorley's 2U rack).
+        public double PiCount = 4;
+        public double PiPitch = 30;            // sled spacing; Pi 5 + active cooler + USB stack needs about 28
+        public double SledT = 2.5;             // sled plate
+        public double SledL = 92;              // sled length front to back
+        public double GuideDepth = 95;         // card guides behind the faceplate
+        public double GuideT = 3, GuideSlotDepth = 1.5, GuideClr = 0.4;
+        public double PiStandoffH = 5, PiStandoffD = 6, PiScrewD = 2.2;   // M2.5 self-tapping
+        public double PiFrontInset = 3;        // board's port edge behind the sled front
+        public double GripW = 8;               // grip flange on the sled front
+
         // ---- Rack layout: U positions, counted from the top (U1)
         public double XgsU = 1;                // 2U: U1-U2
-        public double BlankU = 6;
+        public double SdrU = 4;
+        public double PiU = 5;                 // 2U: U5-U6
         public double FanU = 8;                // the intake panel
 
         public bool Preview, Scad;
