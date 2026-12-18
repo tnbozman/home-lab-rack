@@ -42,6 +42,12 @@ namespace RackBuilder
             var sb = new StringBuilder();
             sb.AppendLine("// " + p.Name + ": " + p.Description);
             sb.AppendLine("module " + p.Name + "() {");
+            if (p.ImportFile != null)
+            {
+                if (p.MeshFile != null) sb.AppendLine("  import(\"" + p.MeshFile.Replace("\\", "/") + "\");");
+                sb.AppendLine("}");
+                return sb.ToString();
+            }
             string body = Solid(p.Ops[0]);
             foreach (var o in p.Ops.Skip(1))
                 body = (o.Cut ? "difference() {\n  " : "union() {\n  ") + body + "\n  " + Solid(o) + "\n}";
@@ -53,7 +59,7 @@ namespace RackBuilder
         public static void Write(List<PartDef> parts, string dir)
         {
             Directory.CreateDirectory(dir);
-            var all = new StringBuilder("// RackBuilder assembly (indicative: the HomeRacker frame itself is not drawn)\n");
+            var all = new StringBuilder("// RackBuilder assembly\n");
             foreach (var p in parts)
             {
                 string m = Module(p);
@@ -63,7 +69,9 @@ namespace RackBuilder
             all.AppendLine("// RackBuilder works Y up; OpenSCAD shows Z up, so turn the rack upright.");
             all.AppendLine("rotate([90,0,0]) {");
             foreach (var p in parts)
-                all.AppendLine("color(\"" + p.Color + "\") translate([" + N(p.At[0]) + "," + N(p.At[1]) + "," + N(p.At[2]) + "]) " + p.Name + "();");
+                foreach (var q in p.Placements())
+                    all.AppendLine("color(\"" + p.Color + "\") translate([" + N(q[0]) + "," + N(q[1]) + "," + N(q[2]) + "]) rotate([0," + (q[3] > 0 ? "180" : "0") + ",0]) "
+                        + (q.Length > 4 ? "rotate([0,0," + N(q[6]) + "]) rotate([0," + N(q[5]) + ",0]) rotate([" + N(q[4]) + ",0,0]) " : "") + p.Name + "();");
             all.AppendLine("}");
             File.WriteAllText(Path.Combine(dir, "Assembly.scad"), all.ToString());
             System.Console.WriteLine("Wrote OpenSCAD files to " + dir);

@@ -28,6 +28,13 @@ namespace RackBuilder
             return Poly(new[] { new[] { Math.Min(u0, u1), Math.Min(v0, v1) }, new[] { Math.Max(u0, u1), Math.Min(v0, v1) },
                                 new[] { Math.Max(u0, u1), Math.Max(v0, v1) }, new[] { Math.Min(u0, u1), Math.Max(v0, v1) } });
         }
+        // Rectangle with its corners chamfered by ch.
+        public static Loop ChamferRect(double u0, double v0, double u1, double v1, double ch)
+        {
+            double a = Math.Min(u0, u1), b = Math.Max(u0, u1), c = Math.Min(v0, v1), d = Math.Max(v0, v1);
+            return Poly(new[] { new[] { a + ch, c }, new[] { b - ch, c }, new[] { b, c + ch }, new[] { b, d - ch },
+                                new[] { b - ch, d }, new[] { a + ch, d }, new[] { a, d - ch }, new[] { a, c + ch } });
+        }
         // Rounded slot along U: centre (u, v), straight length len between the arc centres, diameter d.
         public static Loop Slot(double u, double v, double len, double d, int seg = 12)
         {
@@ -81,7 +88,18 @@ namespace RackBuilder
         public string PrintNote = "";          // orientation and supports
         public List<Op> Ops = new List<Op>();
         public double[] At = { 0, 0, 0 };      // where the part's origin sits in the assembly
+        // Instances in the assembly: { x, y, z, turn } each, turn = 1 for a half turn about the vertical axis.
+        // Empty means one instance at At.
+        public List<double[]> Instances = new List<double[]>();
+        public List<double[]> Placements()
+        {
+            return Instances.Count > 0 ? Instances : new List<double[]> { new[] { At[0], At[1], At[2], 0 } };
+        }
         public string Color = "#f7b600";
+        public string ImportFile;              // a library part (KWS): drawn from this file (STEP or STL), no Ops
+        public string MeshFile;                // its STL, for sizes and OpenSCAD; null if there is none
+
+        // A placement is { x, y, z, turn } or { x, y, z, turn, rx, ry, rz } (degrees, library parts).
 
         public PartDef Boss(SketchPlane p, double from, double to, params Loop[] loops)
         { Ops.Add(new Op { Plane = p, From = from, To = to, Loops = loops.ToList() }); return this; }
@@ -91,6 +109,7 @@ namespace RackBuilder
         // Bounding box of the bosses (cuts never make a part bigger).
         public double[] Box()
         {
+            if (ImportFile != null) return MeshFile != null ? Library.StlBox(MeshFile) : new double[6];
             var bs = Ops.Where(o => !o.Cut).Select(o => o.Box()).ToList();
             return new[] { bs.Min(b => b[0]), bs.Min(b => b[1]), bs.Min(b => b[2]), bs.Max(b => b[3]), bs.Max(b => b[4]), bs.Max(b => b[5]) };
         }

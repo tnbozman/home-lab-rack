@@ -1,0 +1,59 @@
+# Where each KWS Rack v2 file goes in the assembly. The files stay on your computer: unzip the MakerWorld
+# download into kws/files/ (git-ignored; KWS is under the MakerWorld Exclusive License, so never commit them).
+#
+# name, file, x, y, z, rx, ry, rz, color[, mesh]
+#   file: relative to kws/files/, STEP or STL. SOLIDWORKS reads STEP; the OpenSCAD preview needs an STL beside
+#         it with the same name (python tools/make_stl.py <file.step>).
+#   x, y, z: where the file's origin goes, mm. RackBuilder axes: x right, y up, z toward the front.
+#            x = 0 is the rack centre, z = 0 the rail front face, y = RailBottom the bottom of the lowest U.
+#   rx, ry, rz: degrees, about the file's origin, x then y then z. KWS files are Z-up: rx = -90 stands them up.
+#   mesh: optional, relative to kws/files/: the STL the preview and sizes use instead of the file's own.
+#   The same name on several lines places the same file again.
+#
+# KWS's own 9U assembly (6U base + 3U extension). Its origin is the rack centre, front face of the front legs,
+# bottom of the lowest U, so it only needs standing up and lifting onto its base legs (RailBottom = 34.6).
+# The preview shows it without its base and bottom-shelf stoppers (remix/full-rack-no-base.stl, from
+# tools/kws_remix.py), because the honeycomb base below replaces them. In SOLIDWORKS, suppress those components in the
+# imported subassembly.
+KWS_RACK_9U, STEP files - for remixes/full-rack-assembled-9u.step, 0, 34.6, 0, -90, 0, 0, #8a9099, remix/full-rack-no-base.stl
+
+# Honeycomb heavy-duty base: KWS's own base with a hex grid for its diagonal slots (tools/kws_remix.py makes it from
+# your download). Written in the 9U assembly's coordinates, so it goes where the rack goes.
+KWS_BASE_HONEY, remix/bottom-honeycomb-base-in-rack.stl, 0, 34.6, 0, -90, 0, 0, #8a9099
+
+# 120 mm top fan plate (a MakerWorld remix for KWS; save its STL as accessories/top-fan-plate-120mm.stl).
+# It drops into the top frame like KWS's own top plate: plate bottom 4.5 mm above the highest U (34.6 + 400.05
+# + 4.5), centred in the 260 mm depth, the fan shroud pointing up.
+KWS_TOP_FAN_120, accessories/top-fan-plate-120mm.stl, -128, 439.15, -2, -90, 0, 0, #5f6b75
+
+# 8-bay snap-in Raspberry Pi cluster, 2U (a MakerWorld remix for KWS; unzip it into pi-cluster/). Its files keep
+# KWS assembly coordinates with the cluster at U boundary 266.7, so all of them go down 133.35 to U5-U6 of our 9U:
+# y = 34.6 - 133.35 = -98.75. Bays are 26.48 apart; each mount file sits in its own bay, so x moves it to another.
+# Bay mix: grill blanks in bays 1-4, four Pi 5 with handles in 5-8 (left to right). No 40 mm fan (too loud for this
+# rack): the 120 mm top fan pulls air in through the grills. For the fan, swap two grills for mount-40mm-fan.3mf at x 0
+# and handle-double width.3mf at x 0.
+# The back-panel grill pieces are modelled flat, not in place, so they are left out here.
+PI_FRONT_PANEL, pi-cluster/Cluster snap-in system parts/front-panel-expandable.3mf, 0, -98.75, 0, -90, 0, 0, #5f6b75
+PI_BACK_PANEL, pi-cluster/Cluster snap-in system parts/back-panel.3mf, 0, -98.75, 0, -90, 0, 0, #5f6b75
+PI_PSU_SHELF, pi-cluster/Cluster snap-in system parts/shelf-meanwell-pdu.3mf, 0, -98.75, 0, -90, 0, 0, #5f6b75
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, -52.96, -98.75, 0, -90, 0, 0, #3d4752
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, -26.48, -98.75, 0, -90, 0, 0, #3d4752
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, 0, -98.75, 0, -90, 0, 0, #3d4752
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, 26.48, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, -79.44, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, -52.96, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, -26.48, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, 0, -98.75, 0, -90, 0, 0, #3d4752
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -79.44, -98.75, 0, -90, 0, 0, #c8102e
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -52.96, -98.75, 0, -90, 0, 0, #c8102e
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -26.48, -98.75, 0, -90, 0, 0, #c8102e
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, 0, -98.75, 0, -90, 0, 0, #c8102e
+
+# U3: 12-port keystone patch panel, 1U (parametric OpenSCAD panel; save its STL as accessories/keystone/).
+# Printed front face down at z = 0 with the tunnels up, so a half turn about y points the tunnels into the rack and
+# 3.6 mm forward puts the back of its plate on the rail face. y = the centre of U3.
+KEYSTONE_1U, accessories/keystone/keystone_panel_10zoll.stl, 0, 323.525, 3.6, 0, 180, 0, #f7b600
+
+# U7: KWS magnetic cable comb, 1U, flush brackets (unzip into accessories/cable-comb/). Its assembly STEP is centred
+# on the U with its front (y) toward you: rx = 90 turns y forward. y = the centre of U7, between the Pis and the switch.
+CABLE_COMB_1U, accessories/cable-comb/KWS-1U-assembly-v5-flush.step, 0, 145.725, 0, 90, 0, 0, #5f6b75

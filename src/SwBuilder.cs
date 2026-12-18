@@ -42,7 +42,7 @@ namespace RackBuilder
             try
             {
                 var paths = new Dictionary<string, string>();
-                foreach (var p in parts) paths[p.Name] = MakePart(app, p, dir);
+                foreach (var p in parts) paths[p.Name] = p.ImportFile != null ? ImportPart(app, p, dir) : MakePart(app, p, dir);
                 MakeAssembly(app, parts, paths, Path.Combine(dir, "SophosRack.SLDASM"));
                 WritePrintList(parts, Path.Combine(dir, "PrintList.csv"));
                 built = true;
@@ -71,7 +71,7 @@ namespace RackBuilder
             bool told = false;
             for (int i = 0; i < 600 && app == null; i++)
             {
-                try { app = (SldWorks)System.Runtime.InteropServices.Marshal.GetActiveObject("SldWorks.Application"); }
+                try { app = (SldWorks)GetActiveObject("SldWorks.Application"); }
                 catch (Exception)
                 {
                     if (!told)
@@ -94,6 +94,43 @@ namespace RackBuilder
             Console.WriteLine();
             app.Visible = true;
             return app;
+        }
+
+        // Marshal.GetActiveObject is gone from .NET 5 and later, so ask COM for the running object directly.
+        [System.Runtime.InteropServices.DllImport("ole32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, PreserveSig = false)]
+        static extern void CLSIDFromProgID(string progId, out Guid clsid);
+        [System.Runtime.InteropServices.DllImport("oleaut32.dll", PreserveSig = false)]
+        static extern void GetActiveObject(ref Guid clsid, IntPtr reserved,
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.IUnknown)] out object obj);
+
+        static object GetActiveObject(string progId)
+        {
+            Guid clsid;
+            CLSIDFromProgID(progId, out clsid);
+            object obj;
+            GetActiveObject(ref clsid, IntPtr.Zero, out obj);   // throws if it isn't running
+            return obj;
+        }
+
+        // ------------------------------------------------------------ library parts (KWS)
+        // Opens a STEP, or an STL as a graphics body in mm, and saves it next to the generated parts.
+        static string ImportPart(SldWorks app, PartDef d, string dir)
+        {
+            Console.WriteLine(d.Name + ": importing " + d.ImportFile);
+            app.SetUserPreferenceIntegerValue((int)swUserPreferenceIntegerValue_e.swImportStlVrmlModelType,
+                (int)swImportStlVrmlModelType_e.swImportStlVrmlModelType_Graphics);
+            app.SetUserPreferenceIntegerValue((int)swUserPreferenceIntegerValue_e.swImportStlVrmlUnits, (int)swLengthUnit_e.swMM);
+            int err = 0;
+            var m = (ModelDoc2)app.LoadFile4(d.ImportFile, "r", null, ref err);
+            if (m == null) throw new Exception("Could not import " + d.ImportFile + " (error " + err + ")");
+            string sub = Path.Combine(dir, "library");
+            Directory.CreateDirectory(sub);
+            // A STEP assembly (such as KWS's full-rack file) comes in as an assembly: keep it as a subassembly.
+            bool asm = m.GetType() == (int)swDocumentTypes_e.swDocASSEMBLY;
+            string path = Path.Combine(sub, d.Name + (asm ? ".SLDASM" : ".SLDPRT"));
+            SaveDoc(m, path);
+            app.CloseDoc(m.GetTitle());
+            return path;
         }
 
         // ------------------------------------------------------------ parts
@@ -267,7 +304,8 @@ namespace RackBuilder
             foreach (var d in parts)
             {
                 int err = 0, warn = 0;
-                if (app.OpenDoc6(paths[d.Name], (int)swDocumentTypes_e.swDocPART, (int)swOpenDocOptions_e.swOpenDocOptions_Silent, "", ref err, ref warn) == null)
+                var type = paths[d.Name].EndsWith(".SLDASM", StringComparison.OrdinalIgnoreCase) ? swDocumentTypes_e.swDocASSEMBLY : swDocumentTypes_e.swDocPART;
+                if (app.OpenDoc6(paths[d.Name], (int)type, (int)swOpenDocOptions_e.swOpenDocOptions_Silent, "", ref err, ref warn) == null)
                     throw new Exception("Could not open " + paths[d.Name] + " (error " + err + ")");
             }
             Console.WriteLine("Building assembly");
@@ -277,13 +315,17 @@ namespace RackBuilder
             var asm = (AssemblyDoc)am;
             var mu = (MathUtility)app.GetMathUtility();
             foreach (var d in parts)
+            foreach (var q in d.Placements())
             {
                 // AddComponent5 places the bounding-box centre, so insert anywhere and then set the transform.
                 Component2 comp = asm.AddComponent5(paths[d.Name],
                     (int)swAddComponentConfigOptions_e.swAddComponentConfigOptions_CurrentSelectedConfig, "", false, "", 0, 0, 0);
                 if (comp == null) throw new Exception("Could not insert " + d.Name);
+                // SOLIDWORKS takes the rotation as rows acting on row vectors, so pass R transposed.
+                var r = Library.Rotation(q);
                 comp.Transform2 = (MathTransform)mu.CreateTransform(new double[] {
-                    1, 0, 0, 0, 1, 0, 0, 0, 1, d.At[0] * MM, d.At[1] * MM, d.At[2] * MM, 1, 0, 0, 0 });
+                    r[0, 0], r[1, 0], r[2, 0], r[0, 1], r[1, 1], r[2, 1], r[0, 2], r[1, 2], r[2, 2],
+                    q[0] * MM, q[1] * MM, q[2] * MM, 1, 0, 0, 0 });
                 comp.Select4(false, null, false);
                 asm.FixComponent();
                 am.ClearSelection2(true);
@@ -301,7 +343,7 @@ namespace RackBuilder
             foreach (var p in parts.Where(p => p.Printed))
             {
                 var s = p.Size();
-                lines.Add(string.Join(",", q(p.Name), q(p.Description), q(p.Material),
+                lines.Add(string.Join(",", q(p.Name + (p.Placements().Count > 1 ? " x" + p.Placements().Count : "")), q(p.Description), q(p.Material),
                     q(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1} x {1:F1} x {2:F1}", s[0], s[1], s[2])), q(p.PrintNote)));
             }
             File.WriteAllLines(path, lines, System.Text.Encoding.UTF8);
