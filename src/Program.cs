@@ -1,4 +1,4 @@
-// Program.cs - RackBuilder: the custom parts of a 10-inch KWS Rack v2 homelab rack for a Sophos XGS 88w
+// Program.cs - RackBuilder: every printed part of a 10-inch homelab rack for a Sophos XGS 88w
 // and CS101-8, drawn in SOLIDWORKS from C# (the same pipeline as pine-tree's TreeBuilder).
 //
 // Usage: start SOLIDWORKS first, then
@@ -58,8 +58,11 @@ namespace RackBuilder
                 Console.WriteLine(string.Format(inv, "{0,-16} {1,6:F1} x {2,5:F1} x {3,5:F1}   {4}", p.Name, s[0], s[1], s[2],
                     p.Printed ? p.Material + ": " + p.PrintNote : "reference block, not printed"));
             }
-            Console.WriteLine(string.Format(inv, "Rack: {0:F0}U rails from {1:F1} to {2:F1} mm above the floor; base {3:F1} mm tall.",
-                c.RackU, c.RackBottom, c.RackTop, c.BaseH));
+            Console.WriteLine(string.Format(inv, "Rack: {0:F0}U rails from {1:F1} to {2:F1} mm above the floor; {3:F0} x {4:F0} x {5:F0} mm overall.",
+                c.RackU, c.RackBottom, c.RackTop, 2 * c.SkelX1, c.RackTop + c.EndH, c.FrameDepth + c.PanelT));
+            Console.WriteLine();
+            Console.WriteLine("Hardware (the printed parts' own fasteners; buy a few spares):");
+            foreach (var h in Parts.Hardware(c)) Console.WriteLine(string.Format(inv, "  {0,4} x {1,-46} {2}", h.Item1, h.Item2, h.Item3));
             Console.WriteLine();
         }
     }

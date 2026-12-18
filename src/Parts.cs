@@ -26,25 +26,34 @@ namespace RackBuilder
             };
             list.Add(PiSled(c));
             int modules = (int)Math.Round(c.RackU / c.ModuleU);
-            var mods = Enumerable.Range(0, modules).Select(m => (double)m).ToArray();
-            // One left and one right side per module: one instance per module.
+            var mods = Enumerable.Range(0, modules).Select(m => c.RackBottom + m * c.ModuleH).ToArray();
+            // Skeleton: one left and one right side frame per module, and an end frame each side at the bottom and top.
             foreach (int side in new[] { -1, 1 })
             {
-                var sf = SideFrame(c, side, 0);
-                sf.Instances = mods.Select(m => new[] { 0, c.RackBottom + m * c.ModuleH, 0.0, 0 }).ToList();
+                var sf = SideFrame(c, side, false);
+                sf.Instances = mods.Select(y => new[] { 0, y, 0.0, 0 }).ToList();
                 list.Add(sf);
+                var ef = SideFrame(c, side, true);
+                ef.Instances = new List<double[]> { new[] { 0, 0, 0.0, 0 }, new[] { 0, c.RackTop, 0.0, 0 } };
+                list.Add(ef);
             }
             var br = Brace(c);
-            br.Instances = mods.SelectMany(m => new[] { c.RackBottom + m * c.ModuleH, c.RackBottom + m * c.ModuleH + c.ModuleH - 2 * c.BraceY })
+            br.Instances = mods.SelectMany(y => new[] { y, y + c.ModuleH - 2 * c.BraceY })
                                .Select(y => new[] { 0, y, 0.0, 0 }).ToList();
             list.Add(br);
-            if (modules > 1)
+            // Splices at every joint: end-module, module-module, module-end.
+            var sp = Splice(c);
+            for (int m = 0; m <= modules; m++)
+                foreach (double sx in new[] { -1.0, 1.0 })
+                    foreach (double z in new[] { c.SpliceZf, c.RearZc })
+                        sp.Instances.Add(new[] { sx * c.SkelX1, c.RackBottom + m * c.ModuleH, z, sx < 0 ? 1 : 0 });
+            list.Add(sp);
+            // Rails: one per side per module, inside the skeleton.
+            foreach (int side in new[] { -1, 1 })
             {
-                var sp = Splice(c);
-                for (int m = 1; m < modules; m++)
-                    foreach (var q in PostCentres(c))
-                        sp.Instances.Add(new[] { q[0] < 0 ? -c.PostX1 : c.PostX1, c.RackBottom + m * c.ModuleH, q[1], q[0] < 0 ? 1 : 0 });
-                list.Add(sp);
+                var r = Rail(c, side);
+                r.Instances = mods.Select(y => new[] { 0, y, 0.0, 0 }).ToList();
+                list.Add(r);
             }
             return list;
         }
@@ -286,102 +295,128 @@ namespace RackBuilder
             return p;
         }
 
+        // ---------------------------------------------------------------- hardware
+        // Fasteners for the printed parts, counted from the same layout the parts use.
+        public static List<Tuple<int, string, string>> Hardware(Cfg c)
+        {
+            int m = (int)Math.Round(c.RackU / c.ModuleU), u = (int)c.ModuleU, joints = m + 1;
+            int eia = 2 * m * 3 * u, railScrews = 2 * m * u, splice = joints * 4 * 2, braces = 2 * m, deck = 2 * 2 * 2;
+            int panels = 4 * (int)c.RackU;
+            return new List<Tuple<int, string, string>>
+            {
+                Tuple.Create(eia + railScrews + splice, "M5 heat-set insert, 7 mm OD x 8 mm", string.Format("{0} rail holes, {1} rail screws, {2} splices", eia, railScrews, splice)),
+                Tuple.Create(panels + railScrews + splice, "M5 x 16 button head screw", string.Format("{0} panels (full rack), {1} rails, {2} splices", panels, railScrews, splice)),
+                Tuple.Create(2 * braces + deck, "M5 x 30 socket head screw", string.Format("{0} braces, {1} drawer and cap", 2 * braces, deck)),
+                Tuple.Create(2 * braces + deck, "M5 hex nut", "In the brace and deck slots"),
+                Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", "Pis on their sleds"),
+            };
+        }
+
         // ---------------------------------------------------------------- frame
-        // Post centres in the Top plane (x, z): front and rear, left and right.
-        public static IEnumerable<double[]> PostCentres(Cfg c)
-        {
-            foreach (double z in new[] { -c.PostDepth / 2, -c.FrameDepth + c.PostDepth / 2 })
-                foreach (double s in new[] { -1.0, 1.0 })
-                    yield return new[] { s * c.PostXc, z };
-        }
+        // Two systems: the skeleton carries the load, the rails carry the gear.
 
-        // Rear post: the splice insert and the brace bolt sit on z = -D + PostDepth/2, the end bolt just in front of them.
-        public static double RearBoltZ(Cfg c) { return -c.FrameDepth + c.RearPostDepth - (c.NutAF + c.NutClr) / 2 - 2; }
-        public static IEnumerable<double[]> RearBolts(Cfg c)
-        {
-            foreach (double sx in new[] { -1.0, 1.0 }) yield return new[] { sx * c.PostXc, RearBoltZ(c) };
-        }
-        public static IEnumerable<double[]> FrontPegs(Cfg c)
-        {
-            foreach (double sx in new[] { -1.0, 1.0 }) yield return new[] { sx * c.PostXc, -c.PostDepth / 2 };
-        }
-
-        // Rail holes in one module's front post, as (y) above the module bottom: three per U (EIA-310).
+        // Rail holes in one module's rail, as (y) above the module bottom: three per U (EIA-310).
         public static IEnumerable<double> RailHoleYs(Cfg c)
         {
             for (int k = 0; k < (int)c.ModuleU; k++)
                 foreach (double y in new[] { 6.35, 22.225, 38.1 }) yield return k * c.UnitHeight + y;
         }
-
-        // One side of a 3U module: a ladder in the side plane. Front post with heat-set insert holes for the rack
-        // screws, rear post with the brace bolt holes, two stringers and a diagonal on the outer side. Inserts in
-        // both post ends (base, top cap) and on the outer face near each end (splice plates).
-        // side = -1 left, +1 right. Module bottom at y = 0, rail front at z = 0.
-        public static PartDef SideFrame(Cfg c, int side, int module)
+        // Rail-to-skeleton screws: one per U, at the middle of the U.
+        public static IEnumerable<double> RailScrewYs(Cfg c)
         {
-            double H = c.ModuleH, D = c.FrameDepth, pd = c.PostDepth, s = side;
-            double x0 = s * c.PostX0, x1 = s * c.PostX1, xl = s * (c.PostX1 - c.LadderT);
-            Func<double, double, double> lo = (a, b) => Math.Min(a, b);
-            Func<double, double, double> hi = (a, b) => Math.Max(a, b);
-            var p = new PartDef { Name = side < 0 ? "SIDE_3U_L" : "SIDE_3U_R",
-                                  Description = "Frame side, " + (side < 0 ? "left" : "right") + ", one 3U module",
+            for (int k = 0; k < (int)c.ModuleU; k++) yield return k * c.UnitHeight + c.UnitHeight / 2;
+        }
+        // Splice screw heights on a side frame of height H: SpliceY in from each end.
+        public static double[] SpliceYs(Cfg c, double H) { return new[] { c.SpliceY, H - c.SpliceY }; }
+        public static double[] DeckScrewZs(Cfg c) { return new[] { c.DeckScrewZa, c.DeckScrewZb }; }
+
+        static Func<double, double, double> Lo = (a, b) => Math.Min(a, b);
+        static Func<double, double, double> Hi = (a, b) => Math.Max(a, b);
+
+        // One skeleton side: a ladder in the side plane, just outside the panels. end = false: a 3U module with a
+        // diagonal, inserts for the rail screws and holes for the rear braces. end = true: the short end frame at
+        // the bottom (drawer) or top (cap), with holes for the deck screws in its top stringer.
+        // side = -1 left, +1 right. Bottom at y = 0, rail front at z = 0.
+        public static PartDef SideFrame(Cfg c, int side, bool end)
+        {
+            double H = end ? c.EndH : c.ModuleH, s = side;
+            double x0 = s * c.SkelX0, x1 = s * c.SkelX1, xl = s * (c.SkelX1 - c.LadderT);
+            double zF = c.SkelFront, zFb = c.FrontPostBack, zRf = c.RearPostFront, zB = -c.FrameDepth;
+            string lr = side < 0 ? "L" : "R";
+            var p = new PartDef { Name = (end ? "SIDE_END_" : "SIDE_3U_") + lr,
+                                  Description = (end ? "End frame side (bottom and top), " : "Skeleton side, one 3U module, ") + (side < 0 ? "left" : "right"),
                                   PrintNote = "Outer face down; no supports. Then heat-set the M5 inserts" };
-            // Posts, full width of the side frame.
-            p.Boss(R, lo(x0, x1), hi(x0, x1), Loop.ChamferRect(-pd, 0, 0, H, c.Chamfer));
-            p.Boss(R, lo(x0, x1), hi(x0, x1), Loop.ChamferRect(-D, 0, -D + c.RearPostDepth, H, c.Chamfer));
-            // Stringers and diagonal, thinner, on the outer side.
-            double zf = -pd + 0.01, zr = -D + c.RearPostDepth - 0.01, sh = c.StringerH, dw = c.DiagonalW / 2;
-            p.Boss(R, lo(xl, x1), hi(xl, x1), Loop.Rect(zr, 0, zf, sh));
-            p.Boss(R, lo(xl, x1), hi(xl, x1), Loop.Rect(zr, H - sh, zf, H));
-            p.Boss(R, lo(xl, x1), hi(xl, x1), Loop.Poly(new[] {
-                new[] { zf, sh - 0.01 }, new[] { zf, sh + 2 * dw * 1.4 }, new[] { zr, H - sh + 0.01 }, new[] { zr, H - sh - 2 * dw * 1.4 } }));
-            double zfc = -pd / 2, zrc = -D + pd / 2;
-            // Rack screws: clearance from the front face, insert pocket from the back face of the front post, so a
-            // tightened screw pulls the insert into the shoulder between them.
-            double hx = s * c.HoleSpacing / 2, shoulder = -pd + c.InsertPocket;
-            p.CutOut(F, shoulder - 0.5, 1, RailHoleYs(c).Select(y => Loop.Circle(hx, y, c.M5Clear / 2)).ToArray());
-            p.CutOut(F, -pd - 1, shoulder, RailHoleYs(c).Select(y => Loop.Circle(hx, y, c.InsertHoleD / 2)).ToArray());
-            // Splice screws: the same idea across the post, clearance from the outer face, insert from the inner face.
+            // Posts and the top and bottom stringers, the full thickness of the side.
+            p.Boss(R, Lo(x0, x1), Hi(x0, x1), Loop.ChamferRect(zFb, 0, zF, H, c.Chamfer));
+            p.Boss(R, Lo(x0, x1), Hi(x0, x1), Loop.ChamferRect(zB, 0, zRf, H, c.Chamfer));
+            double zf = zFb + 0.01, zr = zRf - 0.01, sh = c.StringerH, dw = c.DiagonalW / 2;
+            p.Boss(R, Lo(x0, x1), Hi(x0, x1), Loop.Rect(zr, 0, zf, sh));
+            p.Boss(R, Lo(x0, x1), Hi(x0, x1), Loop.Rect(zr, H - sh, zf, H));
+            if (!end)
+                p.Boss(R, Lo(xl, x1), Hi(xl, x1), Loop.Poly(new[] {
+                    new[] { zf, sh - 0.01 }, new[] { zf, sh + 2 * dw * 1.4 }, new[] { zr, H - sh + 0.01 }, new[] { zr, H - sh - 2 * dw * 1.4 } }));
+            // Splice inserts, both ends of both posts: set from the inner face, clearance to the outer face, so the
+            // splice screw pulls the insert outward into the shoulder.
             var splice = new List<Loop>();
-            foreach (double z in new[] { zfc, zrc })
-                foreach (double y in new[] { c.SpliceY, H - c.SpliceY })
+            foreach (double z in new[] { c.SpliceZf, c.RearZc })
+                foreach (double y in SpliceYs(c, H))
                     splice.Add(Loop.Circle(z, y, c.InsertHoleD / 2));
-            double xs = s * (c.PostX0 + c.InsertPocket);
-            p.CutOut(R, lo(x0 - s, xs), hi(x0 - s, xs), splice.ToArray());
-            p.CutOut(R, lo(xs - s * 0.5, x1 + s), hi(xs - s * 0.5, x1 + s),
+            double xsI = s * (c.SkelX0 + c.InsertPocket);
+            p.CutOut(R, Lo(x0 - s, xsI), Hi(x0 - s, xsI), splice.ToArray());
+            p.CutOut(R, Lo(xsI - s * 0.5, x1 + s), Hi(xsI - s * 0.5, x1 + s),
                      splice.Select(l => Loop.Circle(l.C[0], l.C[1], c.M5Clear / 2)).ToArray());
-            // Rear post ends: a clearance hole up from each end to a captive nut in a slot from the inner face.
-            // The base and the top cap bolt through these, and the nut pulls against the slot.
-            double nutW = c.NutAF + c.NutClr, nutH = c.NutT + c.NutClr, nutR = c.NutAF / Math.Sqrt(3) + 0.5;
-            double zre = RearBoltZ(c);
-            var endHole = new[] { Loop.Circle(s * c.PostXc, zre, c.M5Clear / 2) };
-            p.CutOut(T, -1, c.EndNutY + nutH / 2, endHole);
-            p.CutOut(T, H - c.EndNutY - nutH / 2, H + 1, endHole);
-            double xn = s * (c.PostXc + nutR);
-            p.CutOut(R, lo(x0 - s, xn), hi(x0 - s, xn),
-                     Loop.Rect(zre - nutW / 2, c.EndNutY - nutH / 2, zre + nutW / 2, c.EndNutY + nutH / 2),
-                     Loop.Rect(zre - nutW / 2, H - c.EndNutY - nutH / 2, zre + nutW / 2, H - c.EndNutY + nutH / 2));
-            // Front post ends: shallow holes for the locating pegs on the base and the cap.
-            var peg = new[] { Loop.Circle(s * c.PostXc, zfc, c.PegD / 2 + 0.2) };
-            p.CutOut(T, -1, c.PegH + 0.4, peg);
-            p.CutOut(T, H - c.PegH - 0.4, H + 1, peg);
-            // Brace bolts: clearance holes right through the rear post.
-            p.CutOut(R, lo(x0 - s, x1 + s), hi(x0 - s, x1 + s),
-                     Loop.Circle(zrc, c.BraceY, c.M5Clear / 2), Loop.Circle(zrc, H - c.BraceY, c.M5Clear / 2));
-            p.At = new[] { 0, c.RackBottom + module * H, 0.0 };
+            if (!end)
+            {
+                // Rail screws come from the inside, so these inserts go in from the outer face and pull inward.
+                var rail = RailScrewYs(c).Select(y => Loop.Circle(c.RailScrewZ, y, c.InsertHoleD / 2)).ToArray();
+                double xrI = s * (c.SkelX1 - c.InsertPocket);
+                p.CutOut(R, Lo(xrI, x1 + s), Hi(xrI, x1 + s), rail);
+                p.CutOut(R, Lo(x0 - s, xrI + s * 0.5), Hi(x0 - s, xrI + s * 0.5),
+                         rail.Select(l => Loop.Circle(l.C[0], l.C[1], c.M5Clear / 2)).ToArray());
+                // Brace bolts: clearance right through the rear post.
+                p.CutOut(R, Lo(x0 - s, x1 + s), Hi(x0 - s, x1 + s),
+                         Loop.Circle(c.RearZc, c.BraceY, c.M5Clear / 2), Loop.Circle(c.RearZc, H - c.BraceY, c.M5Clear / 2));
+            }
+            else
+            {
+                // Deck screws: clearance through the top stringer, into nuts in the drawer deck or the cap.
+                p.CutOut(R, Lo(x0 - s, x1 + s), Hi(x0 - s, x1 + s),
+                         DeckScrewZs(c).Select(z => Loop.Circle(z, H - c.DeckScrewDrop, c.M5Clear / 2)).ToArray());
+            }
+            p.At = new[] { 0, 0, 0.0 };
             return p;
         }
 
-        // Rear cross brace: a bar between the side frames. The bolt through each rear post runs into the brace end
-        // and through a captive nut in a slot from the top face, so tightening pulls the nut against the slot.
+        // A rail: the bar the panels screw to, and a web along the inside of the skeleton's front post.
+        // EIA holes: clearance from the front, insert pocket from the back, so a panel screw pulls the insert
+        // forward into the bar. Web holes: clearance for the screws out into the skeleton's inserts.
+        public static PartDef Rail(Cfg c, int side)
+        {
+            double H = c.ModuleH, s = side, xi = s * c.RailOpening / 2, xo = s * c.RailX1, xw = s * (c.RailX1 - c.RailWebT);
+            var p = new PartDef { Name = side < 0 ? "RAIL_3U_L" : "RAIL_3U_R",
+                                  Description = "Rack rail, 3U, " + (side < 0 ? "left" : "right"),
+                                  PrintNote = "On its outer face; no supports. Then heat-set the M5 inserts" };
+            p.Boss(T, 0, H, Loop.ChamferRect(Lo(xi, xo), -c.RailBarDepth, Hi(xi, xo), 0, c.Chamfer));
+            p.Boss(T, 0, H, Loop.ChamferRect(Lo(xw, xo), c.FrontPostBack + 0.5, Hi(xw, xo), -c.RailBarDepth + 0.01, c.Chamfer / 2));
+            double hx = s * c.HoleSpacing / 2, shoulder = -c.RailBarDepth + c.InsertPocket;
+            p.CutOut(F, shoulder - 0.5, 1, RailHoleYs(c).Select(y => Loop.Circle(hx, y, c.M5Clear / 2)).ToArray());
+            p.CutOut(F, -c.RailBarDepth - 1, shoulder, RailHoleYs(c).Select(y => Loop.Circle(hx, y, c.InsertHoleD / 2)).ToArray());
+            p.CutOut(R, Lo(xw - s, xo + s), Hi(xw - s, xo + s),
+                     RailScrewYs(c).Select(y => Loop.Circle(c.RailScrewZ, y, c.M5Clear / 2)).ToArray());
+            p.Color = "#c8ccd0";
+            return p;
+        }
+
+        // Rear cross brace between the rear posts. The bolt through each post runs into the brace end and through a
+        // captive nut in a slot from the top face, so tightening pulls the nut against the slot.
         public static PartDef Brace(Cfg c)
         {
-            double x = c.PostX0 - 0.2, D = c.FrameDepth, zc = -D + c.PostDepth / 2, y = c.BraceY;
+            double x = c.SkelX0 - 0.2, zc = c.RearZc, y = c.BraceY;
             var p = new PartDef { Name = "BRACE", Description = "Rear cross brace (two per module)",
-                                  PrintNote = "Flat on its back face, nut slots up; no supports" };
-            p.Boss(F, zc - c.BraceDepth / 2, zc + c.BraceDepth / 2, Loop.Rect(-x, y - c.BraceH / 2, x, y + c.BraceH / 2));
+                                  PrintNote = "Diagonally on the bed, flat on its back face, nut slots up; no supports" };
+            p.Boss(F, zc - c.BraceDepth / 2, zc + c.BraceDepth / 2, Loop.ChamferRect(-x, y - c.BraceH / 2, x, y + c.BraceH / 2, c.Chamfer));
             double nutW = c.NutAF + c.NutClr, nutH = c.NutT + c.NutClr, nutR = c.NutAF / Math.Sqrt(3) + 0.5;
-            double reach = c.BraceNutX + nutH / 2 + 2;
+            double reach = c.BraceNutX + nutH / 2 + 4;
             p.CutOut(R, -x - 1, -x + reach, Loop.Circle(zc, y, c.M5Clear / 2));
             p.CutOut(R, x - reach, x + 1, Loop.Circle(zc, y, c.M5Clear / 2));
             p.CutOut(T, y - nutR, y + c.BraceH / 2 + 1,
@@ -390,72 +425,83 @@ namespace RackBuilder
             return p;
         }
 
-        // Splice plate across a module joint, on the outer face of a post: two M5 screws each side of the joint.
-        // Local: centred on the joint (y = 0), on the post's centre line in z, inner face on x = 0, plate towards +x.
+        // Splice plate across a joint, on the outer face of a post: two M5 screws each side of the joint.
+        // Local: centred on the joint (y = 0) and on its post line in z, inner face on x = 0, plate towards +x.
         public static PartDef Splice(Cfg c)
         {
-            var p = new PartDef { Name = "SPLICE", Description = "Joint splice plate (four per module joint)",
+            var p = new PartDef { Name = "SPLICE", Description = "Joint splice plate (four per joint)",
                                   PrintNote = "Flat; no supports" };
-            double w = c.PostDepth / 2, h = c.SpliceY + c.SpliceH / 2;
-            p.Boss(R, 0, c.SpliceT, Loop.Rect(-w, -h, w, h));
+            double w = c.SpliceW / 2, h = c.SpliceY + c.SpliceH / 2;
+            p.Boss(R, 0, c.SpliceT, Loop.ChamferRect(-w, -h, w, h, c.Chamfer));
             p.CutOut(R, -1, c.SpliceT + 1, Loop.Circle(0, -c.SpliceY, c.M5Clear / 2), Loop.Circle(0, c.SpliceY, c.M5Clear / 2));
             return p;
         }
 
-        // Switch base: a tube the CS101-8 slides into from the front, ports forward, open at the back for its
-        // leads. The bottom module stands on its thick deck: two pegs locate the front posts, and two counterbored
-        // M5 bolts run up from inside the cavity into the captive nuts in the rear posts.
+        // Deck screws into a 12 mm deck of half-width hw, deck top at yTop: a clearance hole in from each side face
+        // and a nut slot from the deck's underside, so the screw pulls the nut outward against the slot.
+        static void DeckNuts(Cfg c, PartDef p, double hw, double yTop)
+        {
+            double nutW = c.NutAF + c.NutClr, nutH = c.NutT + c.NutClr, nutR = c.NutAF / Math.Sqrt(3) + 0.5;
+            double y = yTop - c.DeckScrewDrop, reach = c.DeckNutX + nutH / 2 + 4;
+            var holes = DeckScrewZs(c).Select(z => Loop.Circle(z, y, c.M5Clear / 2)).ToArray();
+            p.CutOut(R, -hw - 1, -hw + reach, holes);
+            p.CutOut(R, hw - reach, hw + 1, holes);
+            var slots = new List<Loop>();
+            foreach (double z in DeckScrewZs(c))
+                foreach (double sx in new[] { -1.0, 1.0 })
+                {
+                    double xc = sx * (hw - c.DeckNutX);
+                    slots.Add(Loop.Rect(xc - nutH / 2, z - nutW / 2, xc + nutH / 2, z + nutW / 2));
+                }
+            p.CutOut(T, yTop - c.DeckT - 1, y + nutR, slots.ToArray());
+        }
+
+        // Switch drawer: a tube the CS101-8 slides into from the front, ports forward, open at the back for its
+        // leads. It hangs between the bottom end frames on four deck screws.
         public static PartDef SwitchBase(Cfg c)
         {
-            double H = c.BaseH, w = c.SwW / 2 + c.SwClr, y0 = c.BaseFloor, y1 = c.BaseFloor + c.SwH + c.SwClr;
-            var p = new PartDef { Name = "SWITCH_BASE", Description = "Base drawer for the CS101-8; the frame bolts on top",
+            double H = c.EndH, hw = c.BaseW / 2, w = c.SwW / 2 + c.SwClr, y0 = c.BaseFloor, y1 = H - c.DeckT;
+            var p = new PartDef { Name = "SWITCH_BASE", Description = "Switch drawer for the CS101-8, in the bottom end frame",
                                   PrintNote = "Stand it on its back end, front opening up; no supports" };
-            p.Boss(F, -c.BaseD, 0, Loop.ChamferRect(-c.BaseW / 2, 0, c.BaseW / 2, H, c.Chamfer), Loop.Rect(-w, y0, w, y1));
-            double zs = -(c.SwD + c.SwClr);
+            p.Boss(F, -c.FrameDepth, c.SkelFront, Loop.ChamferRect(-hw, 0, hw, H, c.Chamfer), Loop.Rect(-w, y0, w, y1));
+            double zs = c.SkelFront - (c.SwD + c.SwClr);
             p.Boss(F, zs - 4, zs, Loop.Rect(-w - 0.5, y0 - 0.5, -w + 30, y0 + c.StopH));
             p.Boss(F, zs - 4, zs, Loop.Rect(w - 30, y0 - 0.5, w + 0.5, y0 + c.StopH));
-            // Rear posts: counterbored bolts up from inside the cavity. Front posts: locating pegs.
-            var rear = RearBolts(c).ToList();
-            var front = FrontPegs(c).ToList();
-            p.CutOut(T, y1 - 1, H + 1, rear.Select(q => Loop.Circle(q[0], q[1], c.M5Clear / 2)).ToArray());
-            p.CutOut(T, y1 - 1, y1 + c.CounterboreDepth, rear.Select(q => Loop.Circle(q[0], q[1], c.CounterboreD / 2)).ToArray());
-            p.Boss(T, H - 0.01, H + c.PegH, front.Select(q => Loop.Circle(q[0], q[1], c.PegD / 2)).First());
-            p.Boss(T, H - 0.01, H + c.PegH, front.Select(q => Loop.Circle(q[0], q[1], c.PegD / 2)).Last());
+            DeckNuts(c, p, hw, H);
             // Side vents: the standard slot, two rows, beside the switch.
             var vents = new List<Loop>();
             double half = c.VentSlotL / 2 + c.VentSlotD / 2;
-            for (double z = -6 - half; z - half > zs + 4; z -= c.VentPitchX)
+            for (double z = c.SkelFront - 6 - half; z - half > zs + 4; z -= c.VentPitchX)
                 foreach (double dy in new[] { -c.VentPitchY / 2, c.VentPitchY / 2 })
                     vents.Add(Loop.Slot(z, (y0 + y1) / 2 + dy, c.VentSlotL, c.VentSlotD));
-            p.CutOut(R, -c.BaseW / 2 - 1, c.BaseW / 2 + 1, vents.ToArray());
+            p.CutOut(R, -hw - 1, hw + 1, vents.ToArray());
             return p;
         }
 
         public static double[][] AntennaCentres(Cfg c)
         {
-            double x = c.PostX0 - c.AntennaInset, z = -c.FrameDepth + c.RearPostDepth + c.AntennaInset;
+            double x = c.BaseW / 2 - c.AntennaInset, z = -c.FrameDepth + c.AntennaInset;
             return new[] { new[] { -x, z }, new[] { x, z } };
         }
-        public static double[] FanCentre(Cfg c) { return new[] { 0, -c.FrameDepth / 2 }; }
+        public static double[] FanCentre(Cfg c) { return new[] { 0, (c.FrontPostBack + c.RearPostFront) / 2 }; }
 
-        // Top cap: a plate bolted through to the captive nuts in the rear posts, pegs into the front posts. 120 mm exhaust fan in the middle, RP-SMA bulkheads
-        // for the XGS antennas at the back corners.
+        // Top cap: a 12 mm plate in the top end frame, on four deck screws. 120 mm exhaust fan under it, RP-SMA
+        // bulkheads for the XGS antennas at the back corners.
         public static PartDef TopCap(Cfg c)
         {
+            double hw = c.BaseW / 2;
             var p = new PartDef { Name = "TOP_CAP", Description = "Top cap: 120 mm exhaust fan and 2 RP-SMA bulkheads",
-                                  PrintNote = "Flat; no supports" };
-            p.Boss(T, 0, c.CapT, Loop.ChamferRect(-c.PanelWidth / 2, -c.FrameDepth, c.PanelWidth / 2, 0, c.Chamfer));
+                                  PrintNote = "Top face down; no supports" };
+            p.Boss(T, 0, c.DeckT, Loop.ChamferRect(-hw, -c.FrameDepth, hw, c.SkelFront, c.Chamfer));
             var fc = FanCentre(c);
             double s = c.Fan120Screw / 2;
             var holes = Grille(c, fc[0], fc[1], c.Fan120Hole / 2).ToList();
             foreach (double dx in new[] { -s, s }) foreach (double dz in new[] { -s, s })
                 holes.Add(Loop.Circle(fc[0] + dx, fc[1] + dz, c.Fan120ScrewD / 2));
             foreach (var a in AntennaCentres(c)) holes.Add(Loop.Circle(a[0], a[1], c.AntennaHoleD / 2));
-            foreach (var q in RearBolts(c)) holes.Add(Loop.Circle(q[0], q[1], c.M5Clear / 2));
-            p.CutOut(T, -1, c.CapT + 1, holes.ToArray());
-            foreach (var q in FrontPegs(c))
-                p.Boss(T, -c.PegH, 0.01, Loop.Circle(q[0], q[1], c.PegD / 2));
-            p.At = new[] { 0, c.RackTop, 0.0 };
+            p.CutOut(T, -1, c.DeckT + 1, holes.ToArray());
+            DeckNuts(c, p, hw, c.DeckT);
+            p.At = new[] { 0, c.RackTop + c.EndH - c.DeckT, 0.0 };
             return p;
         }
 
@@ -473,7 +519,7 @@ namespace RackBuilder
         {
             var p = new PartDef { Name = "REF_CS101_8", Description = "Sophos CS101-8 (reference only)", Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.SwD, 0, Loop.Rect(-c.SwW / 2, 0, c.SwW / 2, c.SwH));
-            p.At = new[] { 0, c.BaseFloor, -c.SwClr / 2 };
+            p.At = new[] { 0, c.BaseFloor, c.SkelFront - c.SwClr / 2 };
             return p;
         }
     }

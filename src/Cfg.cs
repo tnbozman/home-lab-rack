@@ -17,11 +17,11 @@ namespace RackBuilder
         public double UnitHeight = 44.45;      // 1U
         public double PanelGap = 0.8;          // a panel is n x 1U minus this (1/32 in), so neighbours don't bind
         public double PanelT = 4;              // faceplate thickness
-        public double RackHoleD = 5.5;         // M5 clearance: KWS rails take M5 screws in heat-set inserts
+        public double RackHoleD = 5.5;         // M5 clearance: the rails take M5 screws in heat-set inserts
         public double RackHoleSlot = 2;        // holes are slotted sideways by this much for print/rail tolerance
         public double FlangeT = 3;             // stiffening flanges behind a panel, just inside the rail opening
         public double FlangeDepth = 14;        // how far the flanges reach back from the panel
-        public double RackU = 9;               // rails height in U: KWS comes in 3U steps (6U base + 3U extension)
+        public double RackU = 9;               // rails height in U, in whole modules
 
         // ---- Design language: one chamfer size on every outside corner, one vent slot everywhere, on one grid.
         public double Chamfer = 1.5;
@@ -29,29 +29,34 @@ namespace RackBuilder
         public double VentPitchX = 22, VentPitchY = 11;
         public double GrillePitch = 9;                     // fan grilles: parallel slots across the fan circle
 
-        // ---- Frame: stackable 3U modules. Each module is a left and a right side frame (a ladder: front post
-        // with the rail holes, rear post, two stringers and a diagonal), tied by two rear cross braces.
-        // Modules join with splice plates on the outside of the posts. The switch base is the bottom of
-        // the stack and the top cap the top; both bolt into inserts in the post ends.
+        // ---- Frame: a skeleton that carries the load, and separate rails inside it that carry the gear.
+        // Skeleton: stackable 3U side frames (a ladder: front post, rear post, two full-width stringers and a
+        // diagonal) standing just outside the panels, tied by rear cross braces, plus a short end frame at the
+        // bottom (holding the switch drawer) and at the top (holding the cap and fan). Splice plates on the
+        // outside of the posts join each piece to the next.
+        // Rails: one per side per module, inside the skeleton's front posts. Panels screw into the rails; the
+        // rails screw into the skeleton from the inside. The two fastener systems never share a hole.
         public double ModuleU = 3;
-        public double FrameDepth = 230;        // front of the rails to the back of the frame
-        public double PostDepth = 16;          // front posts, front to back
-        public double RearPostDepth = 24;      // rear posts: room for the splice insert and the end bolt side by side
-        public double StringerH = 12, LadderT = 6, DiagonalW = 10;   // ladder members; LadderT = their thickness in x
+        public double FrameDepth = 230;        // rail front face (z = 0) to the back of the frame
+        public double SkelT = 14;              // side frame thickness in x (posts and stringers)
+        public double SkelClr = 1;             // gap between a panel edge and the side frame
+        public double FrontPostDepth = 40;     // front post, from the skeleton front (flush with the panel faces) back
+        public double RearPostDepth = 24;
+        public double StringerH = 12, LadderT = 6, DiagonalW = 10;   // LadderT = diagonal thickness in x, on the outer side
+        public double RailBarDepth = 16;       // the rail bar that panels screw to, front to back
+        public double RailWebT = 5;            // the rail's web along the inside of the front post
+        public double RailClr = 0.2;           // rail to skeleton
         // Fastener rule: every screw pulls its insert or nut into a shoulder, never out of the hole it was set in.
-        // Rail and splice inserts are set from the inside face, behind a clearance hole; the braces and the rear
-        // posts use captive hex nuts in slots instead.
         public double InsertHoleD = 6.4;       // M5 heat-set insert, 7 mm OD x 8 mm: pilot hole
-        public double InsertPocket = 9;        // pocket depth from the inside face (insert length + 1)
+        public double InsertPocket = 9;        // pocket depth (insert length + 1)
         public double M5Clear = 5.5;
         public double NutAF = 8, NutT = 4, NutClr = 0.4;   // M5 hex nut and its slot clearance
-        public double EndNutY = 22;            // rear-post nut slot, from each post end (base and cap bolts)
-        public double PegD = 5, PegH = 2.2;    // locating pegs on the base and cap, into the front post ends (shallow: rail holes above)
         public double BraceH = 15, BraceDepth = 15;  // rear cross braces, two per module
         public double BraceY = 32;             // brace centre above the module bottom (and below its top)
         public double BraceNutX = 12;          // nut slot in each brace end, from the end
-        public double SpliceT = 4, SpliceH = 44;     // splice plates across each module joint
-        public double SpliceY = 14.2875;       // splice screws, from each post end: midway between the 6.35 and 22.225 rail holes
+        public double SpliceT = 4, SpliceH = 44, SpliceW = 16;   // splice plates across each joint
+        public double SpliceY = 14.2875;       // splice screws, from each joint
+        public double SpliceZ = 10;            // front splice centre, behind the skeleton front
 
         // ---- Printer: Bambu P1S
         public double BedX = 256, BedY = 256, BedZ = 256;
@@ -60,18 +65,20 @@ namespace RackBuilder
         public double XgsW = 200, XgsD = 180, XgsH = 44;      // XGS 88w
         public double SwW = 240, SwD = 105, SwH = 27;         // CS101-8
 
-        // ---- Switch base drawer: the bottom of the stack
+        // ---- Switch drawer (in the bottom end frame) and top cap (in the top one): both hang between the side
+        // frames on M5 screws through the end frame's top stringer into nuts in slots under a 12 mm deck.
         public double BaseFloor = 3;
-        public double BaseDeck = 10;           // thick enough for counterbored M5 bolts up into the posts
-        public double CounterboreD = 9, CounterboreDepth = 5.5;
+        public double DeckT = 12;              // drawer deck and top cap thickness, same as the stringer
+        public double DeckScrewDrop = 7.5;      // screw axis below the deck top
+        public double DeckNutX = 8;            // nut slot in from the deck's side face
+        public double DeckScrewZa = -70, DeckScrewZb = -150;
         public double SwClr = 1;               // clearance round the switch, each side and above
         public double StopH = 6;               // ribs on the floor behind the switch
 
-        // ---- Top cap: the top of the stack
-        public double CapT = 5;
+        // ---- Top cap: fan under it in the top end frame
         public double Fan120Hole = 116, Fan120Screw = 105, Fan120ScrewD = 4.5;
         public double AntennaHoleD = 6.6;      // RP-SMA bulkhead, 1/4-36 thread
-        public double AntennaInset = 22;       // bulkhead centre in from the inner faces of the side frames and the back
+        public double AntennaInset = 22;       // bulkhead centre in from the cap's side and back edges
 
         // ---- 1U intake at the bottom: 0 = passive vents (quiet, the default); 1-4 = that many 40 mm fans
         public double Fan40Count = 0, Fan40Pitch = 48, Fan40Hole = 38, Fan40Screw = 32, Fan40ScrewD = 3.4;
@@ -153,15 +160,22 @@ namespace RackBuilder
 
         // ---- Derived
         public double PanelHeight(int u) { return u * UnitHeight - PanelGap; }
-        public double BaseH { get { return BaseFloor + SwH + SwClr + BaseDeck; } }
+        public double EndH { get { return BaseFloor + SwH + SwClr + DeckT; } }   // end frames, drawer and fan space
+        public double BaseH { get { return EndH; } }
         public double ModuleH { get { return ModuleU * UnitHeight; } }
-        public double PostX0 { get { return RailOpening / 2; } }          // inner face of a side frame
-        public double PostX1 { get { return PanelWidth / 2; } }           // outer face: frame is as wide as a panel
-        public double PostXc { get { return (PostX0 + PostX1) / 2; } }
+        public double SkelX0 { get { return PanelWidth / 2 + SkelClr; } }   // inner face of a side frame
+        public double SkelX1 { get { return SkelX0 + SkelT; } }             // outer face
+        public double SkelFront { get { return PanelT; } }                  // flush with the panel faces
+        public double FrontPostBack { get { return SkelFront - FrontPostDepth; } }
+        public double RearPostFront { get { return -FrameDepth + RearPostDepth; } }
+        public double RearZc { get { return -FrameDepth + RearPostDepth / 2; } }
+        public double RailX1 { get { return SkelX0 - RailClr; } }           // outer face of a rail
+        public double RailScrewZ { get { return (-RailBarDepth + FrontPostBack) / 2; } }
+        public double SpliceZf { get { return SkelFront - SpliceZ; } }
         public double BaseW { get { return PanelWidth; } }
-        public double BaseD { get { return FrameDepth; } }
-        // Bottom of the rails above the floor in the assembly: the modules stand straight on the base.
-        public double RackBottom { get { return BaseH; } }
+        public double BaseD { get { return FrameDepth + PanelT; } }
+        // Bottom of the rails above the floor in the assembly: the modules stand on the bottom end frame.
+        public double RackBottom { get { return EndH; } }
         public double UBottom(int uFromTop) { return RackBottom + (RackU - uFromTop) * UnitHeight; }
         public double RackTop { get { return RackBottom + RackU * UnitHeight; } }
     }
