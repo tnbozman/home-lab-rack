@@ -23,7 +23,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 
 | U | What |
 | --- | --- |
-| Top | Slow fan in a KWS top plate (KWS offers a 140 mm one), RP-SMA bulkheads for the XGS antennas |
+| Top | 120 mm top fan plate (a KWS remix, placed from `accessories/top-fan-plate-120mm.stl`) with a slow fan on its shroud; RP-SMA bulkheads for the XGS antennas still to place |
 | U1-U2 | XGS 88w, mounted back to front, antennas on RP-SMA pigtails to the top cap (ears still to come) |
 | U3 | LabStack keystone patch panel (printed from its own project) |
 | U4 | SDR sled: 2 x PlutoSky R1 and 1 x RTL-SDR V3 |

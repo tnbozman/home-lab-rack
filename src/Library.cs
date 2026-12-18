@@ -11,7 +11,7 @@ namespace RackBuilder
 {
     public static class Library
     {
-        // layout.csv: one placement per line, '#' starts a comment.
+        // layout.csv: one placement per line; a line starting with '#' is a comment.
         //   name, file, x, y, z, rx, ry, rz, color
         // name: a part name (letters, digits, _); the same name on several lines places the same file again.
         // file: relative to the library folder (--KwsDir): STEP or STL. Rotations in degrees, applied x then y then z, about the
@@ -27,8 +27,8 @@ namespace RackBuilder
             foreach (string raw in File.ReadAllLines(c.KwsLayout))
             {
                 n++;
-                string line = raw.Split('#')[0].Trim();
-                if (line.Length == 0) continue;
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;   // a colour like #8a9099 is not a comment
                 var f = line.Split(',').Select(s => s.Trim()).ToArray();
                 if (f.Length < 8) throw new ArgumentException(c.KwsLayout + " line " + n + ": need name, file, x, y, z, rx, ry, rz[, color]");
                 string path = Path.GetFullPath(Path.Combine(c.KwsDir, f[1]));

@@ -12,3 +12,8 @@
 # KWS's own 9U assembly (6U base + 3U extension). Its origin is the rack centre, front face of the front legs,
 # bottom of the lowest U, so it only needs standing up and lifting onto its base legs (RailBottom = 34.6).
 KWS_RACK_9U, STEP files - for remixes/full-rack-assembled-9u.step, 0, 34.6, 0, -90, 0, 0, #8a9099
+
+# 120 mm top fan plate (a MakerWorld remix for KWS; save its STL as accessories/top-fan-plate-120mm.stl).
+# It drops into the top frame like KWS's own top plate: plate bottom 4.5 mm above the highest U (34.6 + 400.05
+# + 4.5), centred in the 260 mm depth, the fan shroud pointing up.
+KWS_TOP_FAN_120, accessories/top-fan-plate-120mm.stl, -128, 439.15, -2, -90, 0, 0, #5f6b75
