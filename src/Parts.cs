@@ -25,6 +25,14 @@ namespace RackBuilder
                 SwitchBlock(c),
             };
             list.Add(PiSled(c));
+            if (c.OwnFrame < 1)
+            {
+                // KWS frame: the drawer and cap are designed to hang in RackBuilder's own end frames, so they wait
+                // until they are fitted to KWS. The switch block shows where the drawer goes.
+                list.RemoveAll(q => q.Name == "SWITCH_BASE" || q.Name == "TOP_CAP");
+                list.AddRange(Library.Load(c));
+                return list;
+            }
             int modules = (int)Math.Round(c.RackU / c.ModuleU);
             var mods = Enumerable.Range(0, modules).Select(m => c.RackBottom + m * c.ModuleH).ToArray();
             // Skeleton: one left and one right side frame per module, and an end frame each side at the bottom and top.
@@ -302,6 +310,12 @@ namespace RackBuilder
             int m = (int)Math.Round(c.RackU / c.ModuleU), u = (int)c.ModuleU, joints = m + 1;
             int eia = 2 * m * 3 * u, railScrews = 2 * m * u, splice = joints * 4 * 2, braces = 2 * m, deck = 2 * 2 * 2;
             int panels = 4 * (int)c.RackU;
+            if (c.OwnFrame < 1)
+                return new List<Tuple<int, string, string>>
+                {
+                    Tuple.Create(panels, "M5 panel screw (length to suit the KWS rails)", "Panels into the KWS rail inserts (full rack)"),
+                    Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", "Pis on their sleds"),
+                };
             return new List<Tuple<int, string, string>>
             {
                 Tuple.Create(eia + railScrews + splice, "M5 heat-set insert, 7 mm OD x 8 mm", string.Format("{0} rail holes, {1} rail screws, {2} splices", eia, railScrews, splice)),

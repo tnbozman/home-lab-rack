@@ -96,6 +96,9 @@ namespace RackBuilder
             return Instances.Count > 0 ? Instances : new List<double[]> { new[] { At[0], At[1], At[2], 0 } };
         }
         public string Color = "#f7b600";
+        public string ImportFile;              // a library part (KWS): drawn from this file, no Ops
+
+        // A placement is { x, y, z, turn } or { x, y, z, turn, rx, ry, rz } (degrees, library parts).
 
         public PartDef Boss(SketchPlane p, double from, double to, params Loop[] loops)
         { Ops.Add(new Op { Plane = p, From = from, To = to, Loops = loops.ToList() }); return this; }
@@ -105,6 +108,7 @@ namespace RackBuilder
         // Bounding box of the bosses (cuts never make a part bigger).
         public double[] Box()
         {
+            if (ImportFile != null) return Library.StlBox(ImportFile);
             var bs = Ops.Where(o => !o.Cut).Select(o => o.Box()).ToList();
             return new[] { bs.Min(b => b[0]), bs.Min(b => b[1]), bs.Min(b => b[2]), bs.Max(b => b[3]), bs.Max(b => b[4]), bs.Max(b => b[5]) };
         }

@@ -1,0 +1,12 @@
+# Where each KWS Rack v2 file goes in the assembly. The files themselves stay on your computer in kws/files/
+# (or --KwsDir): KWS is under the MakerWorld Exclusive License, so they are never committed.
+#
+# name, file, x, y, z, rx, ry, rz, color
+#   file: relative to kws/files/. Export STL from Bambu Studio if MakerWorld gave you a 3MF.
+#   x, y, z: where the file's origin goes, mm. RackBuilder axes: x right, y up, z toward the front.
+#            x = 0 is the rack centre, z = 0 the rail front face, y = RailBottom the bottom of the lowest U.
+#   rx, ry, rz: degrees, about the file's origin, x then y then z. Most STLs are Z-up: rx = -90 stands them up.
+#   The same name on several lines places the same file again.
+#
+# Placements are filled in once the KWS files have been measured. Example of the format:
+# KWS_BASE_6U, KWS v2 6U base.stl, 0, 0, 0, -90, 0, 0, #8a9099

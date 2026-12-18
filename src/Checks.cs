@@ -86,54 +86,57 @@ namespace RackBuilder
                 need(c.SledL >= 85 + c.PiFrontInset && c.SledL <= c.GuideDepth, "SledL must hold the 85 mm board and fit the guides (GuideDepth).");
             }
 
-            // Frame: skeleton.
-            need(Math.Abs(c.RackU / c.ModuleU - Math.Round(c.RackU / c.ModuleU)) < 1e-9, string.Format(
-                "RackU {0:F0} isn't a whole number of {1:F0}U modules.", c.RackU, c.ModuleU));
-            double rr = c.InsertHoleD / 2, nutH = c.NutT + c.NutClr, nutR = c.NutAF / Math.Sqrt(3) + 0.5;
-            need(c.SkelT - c.InsertPocket >= 4, "Under 4 mm of shoulder beside the skeleton inserts. Raise --SkelT.");
-            need(c.SkelClr >= 0.5, "SkelClr under 0.5 mm: panels will bind on the side frames.");
-            need(c.SpliceZ - c.SpliceW / 2 >= 1 && c.SpliceZf + c.SpliceW / 2 <= c.SkelFront,
-                 "The front splice plate overhangs the front of the post.");
-            need(Math.Abs(c.SpliceZf - c.RailScrewZ) >= 2 * rr + 2, "A front splice insert runs into a rail-screw insert.");
-            need(c.RearPostDepth >= c.SpliceW && c.RearPostDepth >= c.BraceDepth, "RearPostDepth is narrower than the splice or the brace.");
-            need(c.BraceY - c.BraceH / 2 >= c.SpliceY + rr + 1 && c.BraceY + c.BraceH / 2 <= c.ModuleH / 2,
-                 "The brace must sit between the splice insert and the middle of the module.");
-            need(2 * c.SpliceY + 2 * rr + 1 <= c.EndH, "The end frame is too short for splice inserts at both ends.");
-            need(c.StringerH >= c.DeckT, "The end frame's top stringer is thinner than the deck it holds.");
-            need(c.LadderT >= 3 && c.LadderT <= c.SkelT, "LadderT must be 3 mm up to SkelT.");
-            need(c.FrameDepth >= c.XgsD + c.PanelT + 30, string.Format(
-                "FrameDepth {0:F0} leaves under 30 mm behind the XGS for its power lead.", c.FrameDepth));
-            foreach (double z in Parts.DeckScrewZs(c))
-                need(z <= c.FrontPostBack - 10 && z >= c.RearPostFront + 10, "A deck screw misses the end frame's top stringer.");
-
-            // Frame: rails.
-            double hx = c.HoleSpacing / 2;
-            need(hx - rr - c.RailOpening / 2 >= 2 && c.RailX1 - hx - rr >= 2, "The rail inserts leave under 2 mm of wall in the rail bar.");
-            need(c.RailBarDepth - c.InsertPocket >= 4, "Under 4 mm of shoulder in front of the rail inserts.");
-            need(c.RailX1 - c.RailWebT >= hx + rr + 1, "The rail web runs into the rail inserts.");
-            need(c.FrontPostBack <= -c.RailBarDepth - 2 * rr - 4, "The front post is too shallow for the rail web screws.");
-            need(c.RailBarDepth <= c.FrontPostDepth - c.PanelT, "The rail bar is deeper than the front post.");
-
-            // Drawer and cap decks.
-            need(c.DeckScrewDrop - nutR >= 2, "The deck nut slots leave under 2 mm of deck above them.");
-            need(c.DeckScrewDrop + c.M5Clear / 2 <= c.DeckT - 1, "The deck screw runs out of the bottom of the deck.");
-            double wall = (c.BaseW - c.SwW - 2 * c.SwClr) / 2;
-            need(wall >= 2.4, string.Format("Drawer side walls are {0:F1} mm; need 2.4 mm. Cut --SwClr.", wall));
-            need(c.DeckNutX - nutH / 2 >= 3, "Under 3 mm of deck outside the deck nut slots.");
-            need(c.BaseD >= c.SwD + c.SwClr + 4 + 20, "Drawer is too shallow for the switch, its stops and room for leads.");
-
-            // Top cap and fan.
-            var fc = Parts.FanCentre(c);
-            double fr = Math.Max(c.Fan120Hole / 2, c.Fan120Screw / 2 * Math.Sqrt(2) + c.Fan120ScrewD / 2);
-            need(60 + 1 <= c.BaseW / 2 - c.DeckNutX - nutH && fc[1] + 60 + 1 <= c.FrontPostBack && fc[1] - 60 - 1 >= c.RearPostFront,
-                 "The 120 mm fan doesn't fit between the posts under the cap.");
-            need(25 + 2 <= c.EndH - c.DeckT, "The top end frame is too short for a 25 mm thick fan under the cap.");
-            foreach (var a2 in Parts.AntennaCentres(c))
+            if (c.OwnFrame >= 1)
             {
-                need(Dist(a2, fc) >= fr + c.AntennaHoleD / 2 + 8, "An antenna bulkhead is too close to the fan.");
+                // Frame: skeleton.
+                need(Math.Abs(c.RackU / c.ModuleU - Math.Round(c.RackU / c.ModuleU)) < 1e-9, string.Format(
+                    "RackU {0:F0} isn't a whole number of {1:F0}U modules.", c.RackU, c.ModuleU));
+                double rr = c.InsertHoleD / 2, nutH = c.NutT + c.NutClr, nutR = c.NutAF / Math.Sqrt(3) + 0.5;
+                need(c.SkelT - c.InsertPocket >= 4, "Under 4 mm of shoulder beside the skeleton inserts. Raise --SkelT.");
+                need(c.SkelClr >= 0.5, "SkelClr under 0.5 mm: panels will bind on the side frames.");
+                need(c.SpliceZ - c.SpliceW / 2 >= 1 && c.SpliceZf + c.SpliceW / 2 <= c.SkelFront,
+                     "The front splice plate overhangs the front of the post.");
+                need(Math.Abs(c.SpliceZf - c.RailScrewZ) >= 2 * rr + 2, "A front splice insert runs into a rail-screw insert.");
+                need(c.RearPostDepth >= c.SpliceW && c.RearPostDepth >= c.BraceDepth, "RearPostDepth is narrower than the splice or the brace.");
+                need(c.BraceY - c.BraceH / 2 >= c.SpliceY + rr + 1 && c.BraceY + c.BraceH / 2 <= c.ModuleH / 2,
+                     "The brace must sit between the splice insert and the middle of the module.");
+                need(2 * c.SpliceY + 2 * rr + 1 <= c.EndH, "The end frame is too short for splice inserts at both ends.");
+                need(c.StringerH >= c.DeckT, "The end frame's top stringer is thinner than the deck it holds.");
+                need(c.LadderT >= 3 && c.LadderT <= c.SkelT, "LadderT must be 3 mm up to SkelT.");
+                need(c.FrameDepth >= c.XgsD + c.PanelT + 30, string.Format(
+                    "FrameDepth {0:F0} leaves under 30 mm behind the XGS for its power lead.", c.FrameDepth));
                 foreach (double z in Parts.DeckScrewZs(c))
-                    need(Dist(a2, new[] { Math.Sign(a2[0]) * (c.BaseW / 2 - c.DeckNutX), z }) >= 12, "An antenna bulkhead is too close to a deck nut.");
-                need(a2[1] - 10 >= -c.FrameDepth, "An antenna bulkhead is too close to the back edge.");
+                    need(z <= c.FrontPostBack - 10 && z >= c.RearPostFront + 10, "A deck screw misses the end frame's top stringer.");
+
+                // Frame: rails.
+                double hx = c.HoleSpacing / 2;
+                need(hx - rr - c.RailOpening / 2 >= 2 && c.RailX1 - hx - rr >= 2, "The rail inserts leave under 2 mm of wall in the rail bar.");
+                need(c.RailBarDepth - c.InsertPocket >= 4, "Under 4 mm of shoulder in front of the rail inserts.");
+                need(c.RailX1 - c.RailWebT >= hx + rr + 1, "The rail web runs into the rail inserts.");
+                need(c.FrontPostBack <= -c.RailBarDepth - 2 * rr - 4, "The front post is too shallow for the rail web screws.");
+                need(c.RailBarDepth <= c.FrontPostDepth - c.PanelT, "The rail bar is deeper than the front post.");
+
+                // Drawer and cap decks.
+                need(c.DeckScrewDrop - nutR >= 2, "The deck nut slots leave under 2 mm of deck above them.");
+                need(c.DeckScrewDrop + c.M5Clear / 2 <= c.DeckT - 1, "The deck screw runs out of the bottom of the deck.");
+                double wall = (c.BaseW - c.SwW - 2 * c.SwClr) / 2;
+                need(wall >= 2.4, string.Format("Drawer side walls are {0:F1} mm; need 2.4 mm. Cut --SwClr.", wall));
+                need(c.DeckNutX - nutH / 2 >= 3, "Under 3 mm of deck outside the deck nut slots.");
+                need(c.BaseD >= c.SwD + c.SwClr + 4 + 20, "Drawer is too shallow for the switch, its stops and room for leads.");
+
+                // Top cap and fan.
+                var fc = Parts.FanCentre(c);
+                double fr = Math.Max(c.Fan120Hole / 2, c.Fan120Screw / 2 * Math.Sqrt(2) + c.Fan120ScrewD / 2);
+                need(60 + 1 <= c.BaseW / 2 - c.DeckNutX - nutH && fc[1] + 60 + 1 <= c.FrontPostBack && fc[1] - 60 - 1 >= c.RearPostFront,
+                     "The 120 mm fan doesn't fit between the posts under the cap.");
+                need(25 + 2 <= c.EndH - c.DeckT, "The top end frame is too short for a 25 mm thick fan under the cap.");
+                foreach (var a2 in Parts.AntennaCentres(c))
+                {
+                    need(Dist(a2, fc) >= fr + c.AntennaHoleD / 2 + 8, "An antenna bulkhead is too close to the fan.");
+                    foreach (double z in Parts.DeckScrewZs(c))
+                        need(Dist(a2, new[] { Math.Sign(a2[0]) * (c.BaseW / 2 - c.DeckNutX), z }) >= 12, "An antenna bulkhead is too close to a deck nut.");
+                    need(a2[1] - 10 >= -c.FrameDepth, "An antenna bulkhead is too close to the back edge.");
+                }
             }
             return bad;
         }

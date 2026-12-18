@@ -121,6 +121,13 @@ namespace RackBuilder
 
         public bool Preview, Scad;
 
+        // ---- Frame. 0 (default): the KWS Rack v2 frame and accessories, placed from your own files by
+        // kws/layout.csv (--KwsDir, --KwsLayout). 1: RackBuilder's own printed frame (see Parts.cs).
+        public double OwnFrame = 0;
+        public double RailBottom = 43;          // KWS: height of the bottom of the lowest U above the floor (measure it)
+        public string KwsDir = "kws/files";     // your downloaded KWS STLs; never committed
+        public string KwsLayout = "kws/layout.csv";
+
         static readonly Dictionary<string, string> Alias = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             { { "u", "RackU" }, { "depth", "FrameDepth" } };
 
@@ -144,6 +151,7 @@ namespace RackBuilder
                 string mapped;
                 if (Alias.TryGetValue(name, out mapped)) name = mapped;
                 var f = typeof(Cfg).GetField(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
+                if (f != null && f.FieldType == typeof(string)) { f.SetValue(this, val); continue; }
                 if (f == null || f.FieldType != typeof(double))
                     throw new ArgumentException("Unknown option " + a + ". Options: --preview, --scad, " +
                         string.Join(", ", Doubles().Select(x => "--" + x.Name)));
@@ -175,7 +183,7 @@ namespace RackBuilder
         public double BaseW { get { return PanelWidth; } }
         public double BaseD { get { return FrameDepth + PanelT; } }
         // Bottom of the rails above the floor in the assembly: the modules stand on the bottom end frame.
-        public double RackBottom { get { return EndH; } }
+        public double RackBottom { get { return OwnFrame > 0 ? EndH : RailBottom; } }
         public double UBottom(int uFromTop) { return RackBottom + (RackU - uFromTop) * UnitHeight; }
         public double RackTop { get { return RackBottom + RackU * UnitHeight; } }
     }

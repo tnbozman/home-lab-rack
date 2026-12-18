@@ -42,7 +42,7 @@ namespace RackBuilder
             try
             {
                 var paths = new Dictionary<string, string>();
-                foreach (var p in parts) paths[p.Name] = MakePart(app, p, dir);
+                foreach (var p in parts) paths[p.Name] = p.ImportFile != null ? ImportPart(app, p, dir) : MakePart(app, p, dir);
                 MakeAssembly(app, parts, paths, Path.Combine(dir, "SophosRack.SLDASM"));
                 WritePrintList(parts, Path.Combine(dir, "PrintList.csv"));
                 built = true;
@@ -110,6 +110,25 @@ namespace RackBuilder
             object obj;
             GetActiveObject(ref clsid, IntPtr.Zero, out obj);   // throws if it isn't running
             return obj;
+        }
+
+        // ------------------------------------------------------------ library parts (KWS)
+        // Opens an STL as a graphics body in mm and saves it as a part next to the generated ones.
+        static string ImportPart(SldWorks app, PartDef d, string dir)
+        {
+            Console.WriteLine(d.Name + ": importing " + d.ImportFile);
+            app.SetUserPreferenceIntegerValue((int)swUserPreferenceIntegerValue_e.swImportStlVrmlModelType,
+                (int)swImportStlVrmlModelType_e.swImportStlVrmlModelType_Graphics);
+            app.SetUserPreferenceIntegerValue((int)swUserPreferenceIntegerValue_e.swImportStlVrmlUnits, (int)swLengthUnit_e.swMM);
+            int err = 0;
+            var m = (ModelDoc2)app.LoadFile4(d.ImportFile, "r", null, ref err);
+            if (m == null) throw new Exception("Could not import " + d.ImportFile + " (error " + err + ")");
+            string sub = Path.Combine(dir, "library");
+            Directory.CreateDirectory(sub);
+            string path = Path.Combine(sub, d.Name + ".SLDPRT");
+            SaveDoc(m, path);
+            app.CloseDoc(m.GetTitle());
+            return path;
         }
 
         // ------------------------------------------------------------ parts
@@ -299,9 +318,11 @@ namespace RackBuilder
                 Component2 comp = asm.AddComponent5(paths[d.Name],
                     (int)swAddComponentConfigOptions_e.swAddComponentConfigOptions_CurrentSelectedConfig, "", false, "", 0, 0, 0);
                 if (comp == null) throw new Exception("Could not insert " + d.Name);
-                double r = q[3] > 0 ? -1 : 1;   // half turn about the vertical axis: x -> -x, z -> -z
+                // SOLIDWORKS takes the rotation as rows acting on row vectors, so pass R transposed.
+                var r = Library.Rotation(q);
                 comp.Transform2 = (MathTransform)mu.CreateTransform(new double[] {
-                    r, 0, 0, 0, 1, 0, 0, 0, r, q[0] * MM, q[1] * MM, q[2] * MM, 1, 0, 0, 0 });
+                    r[0, 0], r[1, 0], r[2, 0], r[0, 1], r[1, 1], r[2, 1], r[0, 2], r[1, 2], r[2, 2],
+                    q[0] * MM, q[1] * MM, q[2] * MM, 1, 0, 0, 0 });
                 comp.Select4(false, null, false);
                 asm.FixComponent();
                 am.ClearSelection2(true);

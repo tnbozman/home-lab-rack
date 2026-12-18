@@ -56,12 +56,16 @@ namespace RackBuilder
             {
                 var s = p.Size();
                 Console.WriteLine(string.Format(inv, "{0,-16} {1,6:F1} x {2,5:F1} x {3,5:F1}   {4}", p.Name, s[0], s[1], s[2],
-                    p.Printed ? p.Material + ": " + p.PrintNote : "reference block, not printed"));
+                    p.Printed ? p.Material + ": " + p.PrintNote : p.ImportFile != null ? "KWS part: print it from its MakerWorld project" : "reference block, not printed"));
             }
-            Console.WriteLine(string.Format(inv, "Rack: {0:F0}U rails from {1:F1} to {2:F1} mm above the floor; {3:F0} x {4:F0} x {5:F0} mm overall.",
-                c.RackU, c.RackBottom, c.RackTop, 2 * c.SkelX1, c.RackTop + c.EndH, c.FrameDepth + c.PanelT));
+            if (c.OwnFrame >= 1)
+                Console.WriteLine(string.Format(inv, "Rack: {0:F0}U rails from {1:F1} to {2:F1} mm above the floor; {3:F0} x {4:F0} x {5:F0} mm overall.",
+                    c.RackU, c.RackBottom, c.RackTop, 2 * c.SkelX1, c.RackTop + c.EndH, c.FrameDepth + c.PanelT));
+            else
+                Console.WriteLine(string.Format(inv, "Rack: KWS Rack v2 frame, {0:F0}U rails from {1:F1} to {2:F1} mm above the floor (--RailBottom).",
+                    c.RackU, c.RackBottom, c.RackTop));
             Console.WriteLine();
-            Console.WriteLine("Hardware (the printed parts' own fasteners; buy a few spares):");
+            Console.WriteLine("Hardware for RackBuilder's parts (KWS lists its own; buy a few spares):");
             foreach (var h in Parts.Hardware(c)) Console.WriteLine(string.Format(inv, "  {0,4} x {1,-46} {2}", h.Item1, h.Item2, h.Item3));
             Console.WriteLine();
         }
