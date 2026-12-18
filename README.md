@@ -1,10 +1,12 @@
 # Sophos rack: RackBuilder
 
-The custom printed parts for a 10-inch, 8U HomeRacker homelab rack that holds a Sophos XGS 88w and a CS101-8 switch, generated in SOLIDWORKS from C#. It works the same way as [pine-tree](https://github.com/tnbozman/pine-tree): C# owns the geometry and the checks, and SOLIDWORKS draws the parts.
+The custom printed parts for a 10-inch, 9U [KWS Rack v2](https://makerworld.com/en/collections/17479078-kws-rack-system) homelab rack that holds a Sophos XGS 88w and a CS101-8 switch, generated in SOLIDWORKS from C#. It works the same way as [pine-tree](https://github.com/tnbozman/pine-tree): C# owns the geometry and the checks, and SOLIDWORKS draws the parts.
 
 ![Indicative assembly: top cap, XGS 88w block, SDR sled, Pi blade frame with four sleds, intake panel and switch base](docs/assembly.png)
 
-The HomeRacker frame and rails, and the LabStack keystone panel, aren't generated here. Print those from their own projects.
+The KWS frame (a 6U base plus a 3U extension) and the LabStack keystone panel aren't generated here. Print those from their own projects. KWS is under a MakerWorld Exclusive License, so its files stay on MakerWorld and are not copied into this repo.
+
+**The frame sizes are placeholders until they're measured from the KWS files:** `--FrameWidth`, `--FrameDepth`, `--FrameMember` and `--FootSize` set the switch base's foot seats and the top cap's outline and lip. Panels use M5 screws into the KWS rails' heat-set inserts.
 
 ## Parts
 
@@ -12,6 +14,7 @@ The HomeRacker frame and rails, and the LabStack keystone panel, aren't generate
 | --- | --- | --- |
 | `SWITCH_BASE` | Drawer for the CS101-8 under the frame; the frame's feet sit in four seats on its deck | PETG, standing on its back wall, front opening up, no supports |
 | `TOP_CAP` | Plate on the frame's top supports, notched round the corner connectors, with a locating lip; 120 mm fan and 2 RP-SMA bulkheads | PETG or ASA, face down, no supports |
+| `BLANK_1U` | Solid 1U blank for the spare U7 | PETG, face down |
 | `INTAKE_VENT_1U` | Passive vented 1U intake at the bottom; the slow 120 mm fan in the top cap pulls air through it. `--Fan40Count 1-4` turns it into `FAN_PANEL_1U` with 40 mm fans, which are louder | PETG, face down |
 | `SDR_SLED_1U` | 1U tray for 2 x PlutoSky R1: each case in a pocket, SMA row through a front window, held by a hook-and-loop strap; Ethernet and USB-C power off the back | PETG, tray floor down, faceplate up |
 | `PI_BLADE_FRAME_2U` | 2U faceplate with one window and two card guides; Pis slide in on sleds from the front, hot-swap style | PETG, face down |
@@ -46,14 +49,15 @@ Every number is a field in [`src/Cfg.cs`](src/Cfg.cs) and can be overridden with
 
 | Option | Default | Why change it |
 | --- | --- | --- |
-| `--FrameDepth` | 225 | Frame depth in mm (15 HomeRacker units). Change `--BaseD` with it |
-| `--FootSize` | 20 | Measure a printed HomeRacker foot, add 0.5 mm |
-| `--CornerNotch` | 32 | Measure how far a top corner connector's arms reach from the frame corner |
+| `--FrameWidth`, `--FrameDepth` | 255, 225 | KWS frame outer size (placeholders). Change `--BaseD` with the depth |
+| `--FrameMember` | 15 | Width of the KWS legs and top rails (placeholder) |
+| `--FootSize` | 20 | Footprint of a KWS leg where it stands on the base, plus 0.5 mm |
+| `--CornerNotch` | 32 | How far the KWS top corner joints reach in from the frame corner |
 | `--SwClr` | 1 | Clearance round the switch in the drawer |
 | `--Fan40Count`, `--Fan40Pitch` | 0, 48 | 40 mm fans in the bottom panel; 0 keeps it passive and quiet |
 | `--SdrW`, `--SdrH`, `--SdrL` | 60, 30, 97 | PlutoSky case size, estimated from the vendor's CAD: measure yours |
 | `--PiCount`, `--PiPitch` | 4, 30 | Number of Pi sleds and their spacing (up to 6 at 30 mm) |
-| `--RackU` | 8 | Rack height in U |
+| `--RackU` | 9 | Rack height in U; KWS comes in 3U steps |
 
 The checks refuse anything that won't fit the P1S bed (256 mm), fans that run into the panel flanges, a switch that won't fit the drawer, a cap whose fan or antennas hit its lip, or two things in the same U.
 

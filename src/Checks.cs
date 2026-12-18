@@ -52,7 +52,7 @@ namespace RackBuilder
                     used[k] = what;
                 }
             };
-            take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, "Pi blades"); take(c.FanU, 1, "intake panel");
+            take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, "Pi blades"); take(c.BlankU, 1, "blank"); take(c.FanU, 1, "intake panel");
             need(c.XgsW <= c.RailOpening - 2 * c.FlangeT - 2, string.Format(
                 "XGS 88w ({0:F0} mm) doesn't fit between the panel flanges ({1:F1} mm).", c.XgsW, c.RailOpening - 2 * c.FlangeT));
             need(c.XgsH <= 2 * c.UnitHeight - 2, "XGS 88w is taller than 2U.");

@@ -10,25 +10,27 @@ namespace RackBuilder
 {
     public class Cfg
     {
-        // ---- 10-inch rack (EIA-310 geometry scaled to 10", see HomeRacker rack-standards.md)
+        // ---- 10-inch rack (EIA-310 geometry scaled to 10", see the rack-standards notes in kellerlabs/homeracker)
         public double PanelWidth = 254;        // 10 in
         public double HoleSpacing = 236.525;   // rail hole centre to centre
         public double RailOpening = 222.25;    // clear width between the rails
         public double UnitHeight = 44.45;      // 1U
         public double PanelGap = 0.8;          // a panel is n x 1U minus this (1/32 in), so neighbours don't bind
         public double PanelT = 4;              // faceplate thickness
-        public double RackHoleD = 6.6;         // M6 clearance
-        public double RackHoleSlot = 3;        // holes are slotted sideways by this much for print/rail tolerance
+        public double RackHoleD = 5.5;         // M5 clearance: KWS rails take M5 screws in heat-set inserts
+        public double RackHoleSlot = 2;        // holes are slotted sideways by this much for print/rail tolerance
         public double FlangeT = 3;             // stiffening flanges behind a panel, just inside the rail opening
         public double FlangeDepth = 14;        // how far the flanges reach back from the panel
-        public double RackU = 8;               // rails height in U
+        public double RackU = 9;               // rails height in U: KWS comes in 3U steps (6U base + 3U extension)
 
-        // ---- HomeRacker frame (15 mm units), only used to size the base and the top cap
-        public double HrUnit = 15;
-        public double FrameWidth = 255;        // 17 units: what the HomeRacker rackmount adapter uses for 10 in
-        public double FrameDepth = 225;        // 15 units
-        public double FootSize = 20;           // footprint of a HomeRacker foot / corner connector, plus clearance
-        public double CornerNotch = 32;        // top cap corner cut-outs that clear the top corner connectors and their arms
+        // ---- KWS Rack v2 frame: only used to size the base and the top cap, and to place parts in the assembly.
+        // PLACEHOLDERS until measured from the KWS files: outer footprint, leg size, and the heights of the
+        // frame below the first U and above the last one.
+        public double FrameMember = 15;        // width of the frame legs and top/bottom rails (sets the cap lip and the foot seats)
+        public double FrameWidth = 255;        // outer width of the frame
+        public double FrameDepth = 225;        // outer depth of the frame
+        public double FootSize = 20;           // footprint of one corner leg, plus clearance
+        public double CornerNotch = 32;        // top cap corner cut-outs that clear the legs and their top joints
 
         // ---- Printer: Bambu P1S
         public double BedX = 256, BedY = 256, BedZ = 256;
@@ -38,7 +40,7 @@ namespace RackBuilder
         public double SwW = 240, SwD = 105, SwH = 27;         // CS101-8
 
         // ---- Switch base drawer
-        public double BaseW = 250;             // under the 255 mm frame; the frame feet overhang 2.5 mm a side
+        public double BaseW = 250;             // the frame's feet overhang a little each side; 250 is the most the bed allows with margin
         public double BaseD = 225;             // matches FrameDepth
         public double BaseFloor = 3;
         public double BaseDeck = 5;            // top deck the frame stands on
@@ -87,7 +89,8 @@ namespace RackBuilder
         public double XgsU = 1;                // 2U: U1-U2
         public double SdrU = 4;
         public double PiU = 5;                 // 2U: U5-U6
-        public double FanU = 8;                // the intake panel
+        public double BlankU = 7;              // spare U, solid blank so air can't short-circuit
+        public double FanU = 9;                // the intake panel (U8 is the PDU)
 
         public bool Preview, Scad;
 
@@ -131,8 +134,8 @@ namespace RackBuilder
         // ---- Derived
         public double PanelHeight(int u) { return u * UnitHeight - PanelGap; }
         public double BaseH { get { return BaseFloor + SwH + SwClr + BaseDeck; } }
-        // Bottom of the rails above the floor in the assembly: base, then one HomeRacker unit of bottom frame.
-        public double RackBottom { get { return BaseH + HrUnit; } }
+        // Bottom of the rails above the floor in the assembly: base, then FrameMember of bottom frame.
+        public double RackBottom { get { return BaseH + FrameMember; } }
         public double UBottom(int uFromTop) { return RackBottom + (RackU - uFromTop) * UnitHeight; }
         public double RackTop { get { return RackBottom + RackU * UnitHeight; } }
     }

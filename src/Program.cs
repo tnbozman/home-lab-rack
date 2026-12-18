@@ -1,4 +1,4 @@
-// Program.cs - RackBuilder: the custom parts of a 10-inch HomeRacker homelab rack for a Sophos XGS 88w
+// Program.cs - RackBuilder: the custom parts of a 10-inch KWS Rack v2 homelab rack for a Sophos XGS 88w
 // and CS101-8, drawn in SOLIDWORKS from C# (the same pipeline as pine-tree's TreeBuilder).
 //
 // Usage: start SOLIDWORKS first, then

@@ -53,7 +53,7 @@ namespace RackBuilder
         public static void Write(List<PartDef> parts, string dir)
         {
             Directory.CreateDirectory(dir);
-            var all = new StringBuilder("// RackBuilder assembly (indicative: the HomeRacker frame itself is not drawn)\n");
+            var all = new StringBuilder("// RackBuilder assembly (indicative: the KWS frame itself is not drawn)\n");
             foreach (var p in parts)
             {
                 string m = Module(p);

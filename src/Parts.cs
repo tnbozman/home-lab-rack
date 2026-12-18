@@ -18,6 +18,7 @@ namespace RackBuilder
                 TopCap(c),
                 FanPanel(c),
                 SdrSled(c),
+                BlankPanel(c),
                 PiBladeFrame(c),
                 XgsBlock(c),
                 SdrBlock(c, -1), SdrBlock(c, 1),
@@ -49,7 +50,7 @@ namespace RackBuilder
                 foreach (double s in new[] { -1.0, 1.0 })
                     holes.Add(Loop.Slot(s * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD));
             p.CutOut(F, -c.PanelT - 1, 1, holes.ToArray());
-            p.At = new[] { 0, 0, c.HrUnit + 0.0 };   // rails stand one HomeRacker unit in front of the frame
+            p.At = new[] { 0, 0, c.FrameMember + 0.0 };   // assembly only: panels drawn a little in front of the frame
             return p;
         }
 
@@ -95,6 +96,14 @@ namespace RackBuilder
         {
             int n = (int)c.Fan40Count;
             for (int i = 0; i < n; i++) yield return (i - (n - 1) / 2.0) * c.Fan40Pitch;
+        }
+
+        // Solid 1U blank for a spare U, so intake air goes through the gear and not round it.
+        static PartDef BlankPanel(Cfg c)
+        {
+            var p = Panel(c, "BLANK_1U", 1, "Blank, 1U");
+            p.At[1] = c.UBottom((int)c.BlankU);
+            return p;
         }
 
         // ---------------------------------------------------------------- SDR sled, 1U
@@ -196,7 +205,7 @@ namespace RackBuilder
             // Lightening and airflow window behind the board.
             p.CutOut(R, -t - 1, t + 1, Loop.Rect(zPort - 85 + 12, y0 + 12, zPort - 12, y0 + 56 - 12));
             p.CopiesDx = PiXs(c).ToArray();
-            p.At = new[] { 0.0, c.UBottom((int)c.PiU + 1) + GuideLowY(c) - c.GuideSlotDepth + c.GuideClr, c.HrUnit - c.PanelT };
+            p.At = new[] { 0.0, c.UBottom((int)c.PiU + 1) + GuideLowY(c) - c.GuideSlotDepth + c.GuideClr, c.FrameMember - c.PanelT };
             return p;
         }
 
@@ -208,11 +217,11 @@ namespace RackBuilder
             var p = new PartDef { Name = side < 0 ? "REF_PLUTOSKY_L" : "REF_PLUTOSKY_R", Description = "PlutoSky R1 (reference only)",
                                   Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.SdrL, 0, Loop.Rect(-c.SdrW / 2, 0, c.SdrW / 2, c.SdrH));
-            p.At = new[] { x, c.UBottom((int)c.SdrU) + c.PanelGap / 2 + 1.5 + c.TrayT, c.HrUnit - c.PanelT - 0.2 };
+            p.At = new[] { x, c.UBottom((int)c.SdrU) + c.PanelGap / 2 + 1.5 + c.TrayT, c.FrameMember - c.PanelT - 0.2 };
             return p;
         }
 
-        // Switch base: a rectangular tube the CS101-8 slides into from the front, ports forward. The HomeRacker
+        // Switch base: a rectangular tube the CS101-8 slides into from the front, ports forward. The KWS
         // frame stands on its top deck, its four feet in shallow seats. Floor at y = 0, front at z = 0.
         public static PartDef SwitchBase(Cfg c)
         {
@@ -239,19 +248,19 @@ namespace RackBuilder
             return p;
         }
 
-        // Foot centres in the Top plane: (x, z), one HomeRacker half-unit in from the frame's corners.
+        // Foot centres in the Top plane: (x, z), half a leg in from the frame's corners.
         public static IEnumerable<double[]> FootCentres(Cfg c)
         {
-            double x = c.FrameWidth / 2 - c.HrUnit / 2;
-            foreach (double z in new[] { -c.HrUnit / 2, -(c.FrameDepth - c.HrUnit / 2) })
+            double x = c.FrameWidth / 2 - c.FrameMember / 2;
+            foreach (double z in new[] { -c.FrameMember / 2, -(c.FrameDepth - c.FrameMember / 2) })
                 foreach (double s in new[] { -1.0, 1.0 })
                     yield return new[] { s * x, z };
         }
 
         // Inner opening of the frame top, less the lip clearance: x half-width and z range.
-        public static double LipOuterX(Cfg c) { return c.FrameWidth / 2 - c.HrUnit - c.LipClr; }
-        public static double LipFrontZ(Cfg c) { return -(c.HrUnit + c.LipClr); }
-        public static double LipBackZ(Cfg c) { return -(c.FrameDepth - c.HrUnit - c.LipClr); }
+        public static double LipOuterX(Cfg c) { return c.FrameWidth / 2 - c.FrameMember - c.LipClr; }
+        public static double LipFrontZ(Cfg c) { return -(c.FrameMember + c.LipClr); }
+        public static double LipBackZ(Cfg c) { return -(c.FrameDepth - c.FrameMember - c.LipClr); }
         public static double[][] AntennaCentres(Cfg c)
         {
             double x = LipOuterX(c) - c.LipT - c.AntennaInset, z = LipBackZ(c) + c.LipT + c.AntennaInset;
@@ -279,7 +288,7 @@ namespace RackBuilder
                 holes.Add(Loop.Circle(fc[0] + dx, fc[1] + dz, c.Fan120ScrewD / 2));
             foreach (var a in AntennaCentres(c)) holes.Add(Loop.Circle(a[0], a[1], c.AntennaHoleD / 2));
             p.CutOut(T, -c.LipH - 1, c.CapT + 1, holes.ToArray());
-            p.At = new[] { 0, c.RackTop + c.HrUnit, 0.0 };
+            p.At = new[] { 0, c.RackTop + c.FrameMember, 0.0 };
             return p;
         }
 
@@ -289,7 +298,7 @@ namespace RackBuilder
             var p = new PartDef { Name = "REF_XGS88W", Description = "Sophos XGS 88w (reference only)", Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.XgsD, 0, Loop.Rect(-c.XgsW / 2, 0, c.XgsW / 2, c.XgsH));
             double u0 = c.UBottom((int)c.XgsU + 1);
-            p.At = new[] { 0, u0 + (2 * c.UnitHeight - c.XgsH) / 2, c.HrUnit - c.PanelT - 1 };
+            p.At = new[] { 0, u0 + (2 * c.UnitHeight - c.XgsH) / 2, c.FrameMember - c.PanelT - 1 };
             return p;
         }
 
