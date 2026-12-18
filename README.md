@@ -27,10 +27,10 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | --- | --- |
 | Top | 120 mm top fan plate (a KWS remix, placed from `accessories/top-fan-plate-120mm.stl`) with a slow fan on its shroud; RP-SMA bulkheads for the XGS antennas still to place |
 | U1-U2 | XGS 88w, mounted back to front, so its two antennas (`REF_XGS_ANTENNA`, estimated sizes) stand up in front of the rack (ears still to come) |
-| U3 | LabStack keystone patch panel (printed from its own project) |
+| U3 | 12-port keystone patch panel (parametric OpenSCAD panel, placed from `accessories/keystone/`) |
 | U4 | SDR sled: 2 x PlutoSky R1 and 1 x RTL-SDR V3 |
 | U5-U6 | 8-bay snap-in Pi cluster (a KWS remix, files in `pi-cluster/`): four Pi 5 mounts with handles, four grill blanks, back panel and PSU shelf |
-| U7 | PDU |
+| U7 | KWS magnetic cable comb, 1U (placed from `accessories/cable-comb/`): patch leads from the Pis drop through it to the switch |
 | U8-U9 | Switch bay: CS101-8 on the KWS base shelf, behind a vented 2U panel with a port window |
 
 ## Parts

@@ -40,3 +40,12 @@ PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -79.44, -98.75, 0, -90, 
 PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -52.96, -98.75, 0, -90, 0, 0, #c8102e
 PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -26.48, -98.75, 0, -90, 0, 0, #c8102e
 PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, 0, -98.75, 0, -90, 0, 0, #c8102e
+
+# U3: 12-port keystone patch panel, 1U (parametric OpenSCAD panel; save its STL as accessories/keystone/).
+# Printed front face down at z = 0 with the tunnels up, so a half turn about y points the tunnels into the rack and
+# 3.6 mm forward puts the back of its plate on the rail face. y = the centre of U3.
+KEYSTONE_1U, accessories/keystone/keystone_panel_10zoll.stl, 0, 323.525, 3.6, 0, 180, 0, #f7b600
+
+# U7: KWS magnetic cable comb, 1U, flush brackets (unzip into accessories/cable-comb/). Its assembly STEP is centred
+# on the U with its front (y) toward you: rx = 90 turns y forward. y = the centre of U7, between the Pis and the switch.
+CABLE_COMB_1U, accessories/cable-comb/KWS-1U-assembly-v5-flush.step, 0, 145.725, 0, 90, 0, 0, #5f6b75
