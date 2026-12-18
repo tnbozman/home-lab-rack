@@ -9,13 +9,15 @@ A model of a 10-inch, 9U homelab rack built on the [KWS Rack v2](https://makerwo
 KWS is under the MakerWorld Exclusive License, so its files are never committed here. Download the KWS Rack v2 zip from MakerWorld and unzip it into `kws/files/`, which git ignores. [`kws/layout.csv`](kws/layout.csv) says where each file goes, by position and rotation, one line per placement. By default it places KWS's own 9U assembly (`STEP files - for remixes/full-rack-assembled-9u.step`).
 
 - SOLIDWORKS imports the STEP into `out/library/` and adds it to `SophosRack.SLDASM`. Run Evaluate > Interference Detection there.
-- The OpenSCAD preview needs an STL beside the STEP. `python tools/step2stl.py <file.step>` writes one, plus one STL per solid for the clash check.
+- The OpenSCAD preview needs an STL beside the STEP. `python tools/make_stl.py <file.step>` writes one, plus one STL per solid for the clash check.
 - `tools/clash.py` reports every overlap between our parts and the KWS solids, from meshes, without SOLIDWORKS. Its docstring has the steps.
 - A file that is missing is skipped with a note. With no KWS files at all, RackBuilder draws a stand-in KWS frame instead: four legs that are the rails, and the base shelf. It uses sizes measured from the KWS STEP (`--KwsLegW 32.9`, `--KwsLegD 34`, `--KwsD 260`, `--RailBottom 34.6`).
 
 In KWS the four legs are the rails, with the M5 inserts in their front faces, so the rear pair is a second 10-inch rail inside the rack. The rack is 288 W × 260 D × about 497 H mm with the handles. RackBuilder's axes: x to the right, y up, z toward the front. x = 0 is the rack centre, z = 0 the front face of the front legs, and y = `--RailBottom` the bottom of the lowest U.
 
 **The switch.** The CS101-8 is wider than the rail opening, so it sits on the KWS heavy-duty base shelf, behind the front legs, with its ports facing forward. `SWITCH_BAY_2U` covers U8–U9 in front of it. It has a window at the ports for the patch leads, and vents that are the rack's air intake. The KWS **bottom-shelf stoppers** run into the switch, so leave them out. That's the only clash the check finds.
+
+**The Pis.** The 8-bay snap-in Raspberry Pi cluster (a MakerWorld remix for KWS) goes in U5–U6. Unzip it into `kws/files/pi-cluster/` and run `python tools/make_stl.py` on each 3MF for the preview. Its files keep KWS assembly coordinates, so every row in `layout.csv` moves them down by the same 133.35 mm, and a mount moves to another bay by a multiple of 26.48 mm in x. The default mix is four Pi 5 mounts and four grill blanks, with no 40 mm fan. The mesh check finds no overlaps between the cluster, the KWS frame and our parts, including the back panel against the rear legs.
 
 RackBuilder's own printed frame is still in the code, but it is off by default. `--OwnFrame 1` builds it instead of KWS.
 
@@ -27,7 +29,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | U1-U2 | XGS 88w, mounted back to front, antennas on RP-SMA pigtails to the top cap (ears still to come) |
 | U3 | LabStack keystone patch panel (printed from its own project) |
 | U4 | SDR sled: 2 x PlutoSky R1 and 1 x RTL-SDR V3 |
-| U5-U6 | Pi blade frame, 4 sleds |
+| U5-U6 | 8-bay snap-in Pi cluster (a KWS remix, files in `pi-cluster/`): four Pi 5 mounts with handles, four grill blanks, back panel and PSU shelf |
 | U7 | PDU |
 | U8-U9 | Switch bay: CS101-8 on the KWS base shelf, behind a vented 2U panel with a port window |
 
@@ -36,8 +38,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | Part | Qty | What it is | Print |
 | --- | --- | --- | --- |
 | `SDR_SLED_1U` | 1 | Tray with a pocket for each SDR, RF end through a faceplate window, held by a hook-and-loop strap; power and data off the back | PETG, tray floor down |
-| `PI_BLADE_FRAME_2U` | 1 | Faceplate with card guides; Pis slide in on sleds | PETG, face down |
-| `PI_SLED` | 4 | One per Pi, on the 58 x 49 mm hole pattern | PETG, plate flat |
+| `PI_BLADE_FRAME_2U`, `PI_SLED` | off on KWS | Our own Pi blades; `--PiCluster 0` uses them instead of the KWS snap-in cluster | PETG |
 | `SWITCH_BAY_2U` | 1 | Front of the switch bay: port window and intake vents; its flanges clear the KWS base shelf | PETG, face down |
 | `BLANK_1U`, `INTAKE_VENT_1U` | optional | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
 | `REF_*` | - | Plain blocks of the devices, for clearance checks only | Not printed |
@@ -91,7 +92,8 @@ Every number is a field in [`src/Cfg.cs`](src/Cfg.cs) and can be overridden with
 | `--Fan40Count`, `--Fan40Pitch` | 0, 48 | 40 mm fans in the bottom panel; 0 keeps it passive and quiet |
 | `--SdrW`, `--SdrH`, `--SdrL` | 60, 30, 97 | PlutoSky case size, estimated from the vendor's CAD: measure yours |
 | `--RtlCount`, `--RtlW`, `--RtlH`, `--RtlL` | 1, 25.5, 13, 70 | RTL-SDR V3 body size, estimated: measure yours. 0 leaves it out |
-| `--PiCount`, `--PiPitch` | 4, 30 | Number of Pi sleds and their spacing (up to 6 at 30 mm) |
+| `--PiCluster` | 1 | 1 = KWS snap-in Pi cluster from `layout.csv`; 0 = our own blades |
+| `--PiCount`, `--PiPitch` | 4, 30 | Number of Pis (screw count), and blade spacing with `--PiCluster 0` |
 | `--RackU` | 9 | Rack height in U |
 
 The checks refuse anything that won't fit the P1S bed (256 mm), fans that run into the panel flanges, a switch that won't fit the drawer, a fan or antennas that hit a post or a nut, inserts without enough wall or shoulder, splices, rails or braces that run into other fasteners, or two things in the same U. Long bars like the braces may print diagonally on the bed.

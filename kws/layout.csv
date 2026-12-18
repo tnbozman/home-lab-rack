@@ -3,7 +3,7 @@
 #
 # name, file, x, y, z, rx, ry, rz, color
 #   file: relative to kws/files/, STEP or STL. SOLIDWORKS reads STEP; the OpenSCAD preview needs an STL beside
-#         it with the same name (python tools/step2stl.py <file.step>).
+#         it with the same name (python tools/make_stl.py <file.step>).
 #   x, y, z: where the file's origin goes, mm. RackBuilder axes: x right, y up, z toward the front.
 #            x = 0 is the rack centre, z = 0 the rail front face, y = RailBottom the bottom of the lowest U.
 #   rx, ry, rz: degrees, about the file's origin, x then y then z. KWS files are Z-up: rx = -90 stands them up.
@@ -17,3 +17,26 @@ KWS_RACK_9U, STEP files - for remixes/full-rack-assembled-9u.step, 0, 34.6, 0, -
 # It drops into the top frame like KWS's own top plate: plate bottom 4.5 mm above the highest U (34.6 + 400.05
 # + 4.5), centred in the 260 mm depth, the fan shroud pointing up.
 KWS_TOP_FAN_120, accessories/top-fan-plate-120mm.stl, -128, 439.15, -2, -90, 0, 0, #5f6b75
+
+# 8-bay snap-in Raspberry Pi cluster, 2U (a MakerWorld remix for KWS; unzip it into pi-cluster/). Its files keep
+# KWS assembly coordinates with the cluster at U boundary 266.7, so all of them go down 133.35 to U5-U6 of our 9U:
+# y = 34.6 - 133.35 = -98.75. Bays are 26.48 apart; each mount file sits in its own bay, so x moves it to another.
+# Bay mix: grill blanks in bays 1-4, four Pi 5 with handles in 5-8 (left to right). No 40 mm fan (too loud for this
+# rack): the 120 mm top fan pulls air in through the grills. For the fan, swap two grills for mount-40mm-fan.3mf at x 0
+# and handle-double width.3mf at x 0.
+# The back-panel grill pieces are modelled flat, not in place, so they are left out here.
+PI_FRONT_PANEL, pi-cluster/Cluster snap-in system parts/front-panel-expandable.3mf, 0, -98.75, 0, -90, 0, 0, #5f6b75
+PI_BACK_PANEL, pi-cluster/Cluster snap-in system parts/back-panel.3mf, 0, -98.75, 0, -90, 0, 0, #5f6b75
+PI_PSU_SHELF, pi-cluster/Cluster snap-in system parts/shelf-meanwell-pdu.3mf, 0, -98.75, 0, -90, 0, 0, #5f6b75
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, -52.96, -98.75, 0, -90, 0, 0, #3d4752
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, -26.48, -98.75, 0, -90, 0, 0, #3d4752
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, 0, -98.75, 0, -90, 0, 0, #3d4752
+PI_GRILL, pi-cluster/Snap-in device mounts/mount-grill-placeholder.3mf, 26.48, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, -79.44, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, -52.96, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, -26.48, -98.75, 0, -90, 0, 0, #3d4752
+PI_MOUNT_RPI5, pi-cluster/Snap-in device mounts/mount-rpi-5.3mf, 0, -98.75, 0, -90, 0, 0, #3d4752
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -79.44, -98.75, 0, -90, 0, 0, #c8102e
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -52.96, -98.75, 0, -90, 0, 0, #c8102e
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, -26.48, -98.75, 0, -90, 0, 0, #c8102e
+PI_HANDLE, pi-cluster/Snap-in device mounts/handle.3mf, 0, -98.75, 0, -90, 0, 0, #c8102e

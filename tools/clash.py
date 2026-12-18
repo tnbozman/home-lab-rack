@@ -5,7 +5,7 @@
     #      grep -v "KWS_" Assembly.scad > Ours.scad && openscad -o ours.stl Ours.scad
     # 2. python tools/clash.py out/scad/ours.stl "kws/files/STEP files - for remixes/full-rack-assembled-9u.solids" 34.6
 
-The KWS solids (from tools/step2stl.py) are in their own Z-up coordinates; the last argument is RailBottom, which lifts it the same way
+The KWS solids (from tools/make_stl.py) are in their own Z-up coordinates; the last argument is RailBottom, which lifts it the same way
 kws/layout.csv does. Prints every overlap over 1 mm3, with the KWS piece's bounds.
 """
 import glob

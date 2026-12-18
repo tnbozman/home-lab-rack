@@ -54,7 +54,7 @@ namespace RackBuilder
                     used[k] = what;
                 }
             };
-            take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, "Pi blades"); if (c.BlankU >= 1) take(c.BlankU, 1, "blank");
+            take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, c.OwnFrame < 1 && c.PiCluster >= 1 ? "Pi cluster" : "Pi blades"); if (c.BlankU >= 1) take(c.BlankU, 1, "blank");
             if (c.FanU >= 1) take(c.FanU, 1, "intake panel");
             if (c.OwnFrame < 1 && c.SwitchBayU >= 1) take(c.SwitchBayU, 2, "switch bay");
             need(c.XgsW <= c.RailOpening - 2 * c.FlangeT - 2, string.Format(

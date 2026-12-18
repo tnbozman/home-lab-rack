@@ -31,6 +31,7 @@ namespace RackBuilder
                 // until they are fitted to KWS. The switch block shows where the drawer goes.
                 list.RemoveAll(q => q.Name == "SWITCH_BASE" || q.Name == "TOP_CAP" || (q.Name == "BLANK_1U" && c.BlankU < 1)
                                     || ((q.Name == "INTAKE_VENT_1U" || q.Name == "FAN_PANEL_1U") && c.FanU < 1));
+                if (c.PiCluster >= 1) list.RemoveAll(q => q.Name == "PI_BLADE_FRAME_2U" || q.Name == "PI_SLED");
                 if (c.SwitchBayU >= 1) list.Add(SwitchBay(c));
                 var lib = Library.Load(c);
                 list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
@@ -346,7 +347,7 @@ namespace RackBuilder
                 return new List<Tuple<int, string, string>>
                 {
                     Tuple.Create(panels, "M5 panel screw (length to suit the KWS rails)", "Panels into the KWS rail inserts (full rack)"),
-                    Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", "Pis on their sleds"),
+                    Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", c.PiCluster >= 1 ? "Pis on their snap-in mounts" : "Pis on their sleds"),
                 };
             return new List<Tuple<int, string, string>>
             {

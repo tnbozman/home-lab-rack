@@ -102,6 +102,9 @@ namespace RackBuilder
 
         // ---- Pi blades: 2U frame with card guides, Pis on vertical sleds that slide in from the front,
         // Ethernet and USB to the front (the hot-swap idea from the MyElectronics rack and mthorley's 2U rack).
+        // PiCluster = 1 (KWS mode): use the KWS snap-in 8-bay Pi cluster from kws/layout.csv instead of these blades.
+        // Its layout rows put it at U5-U6; move them (y) too if you change PiU.
+        public double PiCluster = 1;
         public double PiCount = 4;
         public double PiPitch = 30;            // sled spacing; Pi 5 + active cooler + USB stack needs about 28
         public double SledT = 2.5;             // sled plate
