@@ -146,6 +146,12 @@ namespace RackBuilder
         // forward over the switch in SWITCH_CABLE_BRIDGE to its front ports. ClipUs: the U of each clip (middle hole).
         public string ClipUs = "3,4,7";
         public double BridgeW = 24, BridgeT = 3, BridgeX = -106;   // bridge width, plate, centre x (over the switch's left end)
+        // Laptop plinth: two pods under the ends of the KWS feet, each with an upright slot for a closed laptop beside
+        // the rack (on its long edge, hinge down, ends sticking out front and back). Four FOOT_CLAMPs bolt the feet down.
+        public double Laptops = 1, PodT = 24, PodInnerX = 98, LaptopGap = 8, LaptopSlotW = 26, LaptopSlotD = 18;
+        public double LipH = 16, LipT = 4, KwsFootDrop = 34, FootBarH = 12, ClampX = 110;
+        public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 13.5" (check)
+        public double KwsW = 288;              // KWS frame outside width
         public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
         public double KwsD = 260;               // front of the front legs to the back of the rear legs
         public double KwsRing = 34;             // how far the legs' end connectors run past the rack units

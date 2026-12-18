@@ -37,6 +37,7 @@ namespace RackBuilder
                 list.Add(XgsShelf(c));
                 list.Add(CableClip(c));
                 list.Add(SwitchCableBridge(c));
+                if (c.Laptops >= 1) { list.Add(LaptopPod(c)); list.Add(FootClamp(c)); list.Add(LaptopBlock(c, 1)); list.Add(LaptopBlock(c, -1)); }
                 var lib = Library.Load(c);
                 list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
                 return list;
@@ -691,6 +692,60 @@ namespace RackBuilder
             foreach (double zh in new[] { zf - 20, (zf + zr) / 2, zr + 25 })
                 p.Boss(F, zh - 6, zh + 6, Loop.Poly(new[] { new[] { x0, top + t - 0.01 }, new[] { x0 + 3, top + t - 0.01 }, new[] { x0 + 3, top + t + 13 },
                     new[] { x1 - 3, top + t + 13 }, new[] { x1 - 3, top + t + 7 }, new[] { x1, top + t + 7 }, new[] { x1, top + t + 16 }, new[] { x0, top + t + 16 } }));
+            return p;
+        }
+
+        // Laptop pod: drawn as the right-hand one, a half turn makes the left. It sits under the end of both KWS feet, so
+        // the rack stands on the two pods, and carries an upright laptop slot with lips beside the rack.
+        static double PodTop(Cfg c) { return c.RailBottom - c.KwsFootDrop; }
+        static double SlotX(Cfg c) { return c.KwsW / 2 + c.LaptopGap + c.LipT; }   // slot's inner edge
+        static PartDef LaptopPod(Cfg c)
+        {
+            var p = new PartDef { Name = "LAPTOP_POD", Description = "Laptop pod: rack foot support with an upright laptop slot",
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Base down, diagonal on the bed; no supports" };
+            double top = PodTop(c), bot = top - c.PodT, d = c.KwsD, sx = SlotX(c), ox = sx + c.LaptopSlotW + c.LipT;
+            p.Boss(T, bot, top, Loop.ChamferRect(c.PodInnerX, 0, ox, -d, 3));
+            foreach (double x in new[] { sx - c.LipT, sx + c.LaptopSlotW })
+                p.Boss(T, top - 0.01, top + c.LipH, Loop.ChamferRect(x, 0, x + c.LipT, -d, 1));
+            p.CutOut(T, top - c.LaptopSlotD, top + c.LipH + 1, Loop.Rect(sx, 1, sx + c.LaptopSlotW, -d - 1));
+            // M5 heat-set inserts for the foot clamps, just inside each foot
+            foreach (double z in new[] { -(c.KwsLegD + 5), -(c.KwsD - c.KwsLegD - 5) })
+                p.CutOut(T, top - 10, top + 1, Loop.Circle(c.ClampX, z, c.InsertHoleD / 2));
+            // honeycomb between the feet, under the rack
+            p.CutOut(T, bot - 1, top + 1, HexGrid(c, c.PodInnerX + 6, -(c.KwsD - c.KwsLegD - 14), sx - c.LipT - 6, -(c.KwsLegD + 14)).ToArray());
+            p.Instances = new List<double[]> { new[] { 0, 0, 0.0, 0 }, new[] { 0, 0, -c.KwsD, 1.0 } };
+            return p;
+        }
+
+        // Foot clamp: a strap over the KWS foot bar with a heel on the pod, one M5 into the pod's insert between them.
+        // Origin: the clamp's bolt; +z toward the foot. Turned for the rear feet.
+        static PartDef FootClamp(Cfg c)
+        {
+            var p = new PartDef { Name = "FOOT_CLAMP", Description = "Clamps a KWS foot bar to a laptop pod (one M5)",
+                                  Material = "PETG", Color = "#f7b600", PrintNote = "Strap down; no supports" };
+            double h = c.FootBarH, w = 8;
+            p.Boss(R, -w, w, Loop.Poly(new[] { new[] { -12.0, 0 }, new[] { -6.0, 0 }, new[] { -6.0, h - 0.5 }, new[] { 18.0, h - 0.5 },
+                                                 new[] { 18.0, h + 6 }, new[] { -12.0, h + 6 } }));
+            p.CutOut(T, -1, h + 7, Loop.Circle(0, 0, c.M5Clear / 2));
+            double top = PodTop(c), zf = -(c.KwsLegD + 5), zr = -(c.KwsD - c.KwsLegD - 5);
+            foreach (int sx in new[] { -1, 1 })
+            {
+                p.Instances.Add(new[] { sx * c.ClampX, top, zf, 0 });
+                p.Instances.Add(new[] { sx * c.ClampX, top, zr, 1 });
+            }
+            return p;
+        }
+
+        // Laptop reference block, closed, standing on its long edge in the slot: 1 = XPS 15 on the right, -1 = Surface Book on the left.
+        static PartDef LaptopBlock(Cfg c, int side)
+        {
+            bool xps = side > 0;
+            double l = xps ? c.XpsL : c.SbL, h = xps ? c.XpsH : c.SbH, t = xps ? c.XpsT : c.SbT;
+            var p = new PartDef { Name = xps ? "REF_XPS15_9500" : "REF_SURFACE_BOOK", Description = (xps ? "Dell XPS 15 9500" : "Surface Book") + " closed (reference only)",
+                                  Printed = false, Material = "-", Color = "#9aa3ab" };
+            double x0 = SlotX(c) + (c.LaptopSlotW - t) / 2;
+            p.Boss(T, 0, h, Loop.ChamferRect(x0, l / 2, x0 + t, -l / 2, 2));
+            p.Instances = new List<double[]> { new[] { 0, PodTop(c) - c.LaptopSlotD, -c.KwsD / 2, side > 0 ? 0.0 : 1.0 } };
             return p;
         }
 
