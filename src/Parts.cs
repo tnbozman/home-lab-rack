@@ -32,15 +32,17 @@ namespace RackBuilder
                 list.RemoveAll(q => q.Name == "SWITCH_BASE" || q.Name == "TOP_CAP" || (q.Name == "BLANK_1U" && c.BlankU < 1)
                                     || ((q.Name == "INTAKE_VENT_1U" || q.Name == "FAN_PANEL_1U") && c.FanU < 1));
                 if (c.PiCluster >= 1) list.RemoveAll(q => q.Name == "PI_BLADE_FRAME_2U" || q.Name == "PI_SLED");
-                if (c.SwitchBayU >= 1) list.Add(SwitchBay(c));
+                if (c.SwitchBayU >= 1) list.Add(SwitchShelf(c));
                 if (c.SideHoney >= 1) list.Add(SideHoneyPlate(c));
                 list.Add(XgsShelf(c));
-                list.Add(CableClip(c));
-                list.Add(SwitchCableBridge(c));
-                if (c.Laptops >= 2) { list.Add(DockSide(c)); list.Add(DockBeam(c)); list.Add(FootClamp(c)); list.Add(DockLaptop(c, 0)); list.Add(DockLaptop(c, 1)); }
+                if (c.SwitchBayU >= 1 || !HasPsu(c)) list.Add(RearSpacer(c));
+                if (c.ClipUs.Trim().Length > 0) list.Add(CableClip(c));
+                if ((c.LeadClips + c.WanClips).Trim().Length > 0) list.Add(LeadClip(c));
+                if (HasPsu(c)) { list.Add(PsuTray(c)); list.Add(PsuBlock(c)); }
+                if (c.Laptops >= 2) { list.Add(DockSide(c)); list.Add(DockBeam(c)); list.Add(DockPlate(c)); list.Add(FootClamp(c)); list.Add(DockLaptop(c, 0)); list.Add(DockLaptop(c, 1)); }
                 else if (c.Laptops >= 1) { list.Add(LaptopPod(c)); list.Add(FootClamp(c)); list.Add(LaptopBlock(c, 1)); list.Add(LaptopBlock(c, -1)); }
                 var lib = Library.Load(c);
-                list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
+                list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c), KwsTopStandIn(c), Fan120Block(c) });
                 return list;
             }
             int modules = (int)Math.Round(c.RackU / c.ModuleU);
@@ -92,8 +94,11 @@ namespace RackBuilder
             p.Boss(F, -c.PanelT, 0, Loop.ChamferRect(-w, g, w, h - g, c.Chamfer));
             double fo = c.RailOpening / 2 - 0.6, fi = fo - c.FlangeT;
             double f0 = Math.Max(g + 2, flangeFrom);
-            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(-fo, f0, -fi, h - g - 2));
-            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(fi, f0, fo, h - g - 2));
+            if (flangeFrom >= 0)   // negative: no flanges
+            {
+                p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(-fo, f0, -fi, h - g - 2));
+                p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(fi, f0, fo, h - g - 2));
+            }
             var holes = new List<Loop>();
             foreach (double y in PanelHoleYs(c, u))
                 foreach (double s in new[] { -1.0, 1.0 })
@@ -167,72 +172,166 @@ namespace RackBuilder
         }
 
         // ---------------------------------------------------------------- SDR sled, 1U
-        // A 1U faceplate with a tray behind it. Each PlutoSky lies flat in a pocket, SMA end against the faceplate,
-        // the SMA row showing through a window so feed lines plug in at the front. A hook-and-loop strap through
-        // the floor slots holds each case down. Ethernet and USB-C power come off the back.
-        public static IEnumerable<double> SdrXs(Cfg c)
+        // A 1U faceplate with a tray behind it. Each PlutoSky lies flat in a pocket, one end plate behind the faceplate:
+        // its Ethernet, USB-C and SD card show through a window. A hook-and-loop strap through the floor slots holds each case
+        // down. Coax brings the SMAs at the back to labelled bulkheads left of each case, where whip antennas, outside
+        // coax and TX-RX attenuators screw on. --SdrPortsFront 0 turns everything round.
+        public static double RtlBack(Cfg c)
         {
-            int n = (int)c.SdrCount;
-            double pitch = c.SdrW + 2 * (c.SdrClr + c.PocketWallT) + c.SdrGap;
-            for (int i = 0; i < n; i++) yield return (i - (n - 1) / 2.0) * pitch + SdrShift(c);
+            return c.SdrPortsFront >= 1 ? Math.Max(0, c.RtlPlugL - c.PanelT) : c.SmaPerRtl >= 1 ? c.RtlSetback : 0;
         }
+        static double RtlWindowTop(Cfg c) { return TrayTop(c) + c.RtlH / 2 + c.RtlUsbH / 2; }
         // Half the width a pocket takes, strap slots included.
-        public static double PocketHalf(Cfg c, double w) { return w / 2 + c.SdrClr + c.PocketWallT + 1 + c.StrapSlotW; }
-        // The PlutoSkys move left so the group, dongle included, stays centred on the tray.
-        static double SdrShift(Cfg c)
+        public static double PocketHalf(Cfg c, double w) { return w / 2 + PocketSide(c); }
+        static double PocketSide(Cfg c) { return c.SdrClr + c.PocketWallT + 1 + c.StrapSlotW; }
+        // Width of a zigzag of n bulkheads.
+        static double SmaGroupW(Cfg c, double n) { return n < 1 ? 0 : (n > 1 ? c.SmaStagger : 0) + c.SmaRecessD; }
+        // Bulkheads beside each PlutoSky: its own, then the EXT ones. Over four make two straight columns.
+        public static int SmaN(Cfg c) { return (int)c.SmaPerSdr + (int)c.ExtPerSdr; }
+        public static bool SmaGrid(Cfg c) { return SmaN(c) > 4; }
+        // Case centres, left to right, the dongle last: the whole group is centred on the tray.
+        static List<double> SdrLayout(Cfg c)
         {
-            return c.RtlCount >= 1 ? -(c.RtlGap + 2 * PocketHalf(c, c.RtlW)) / 2 : 0;
+            var xs = new List<double>();
+            double side = PocketSide(c), x = 0;
+            for (int i = 0; i < (int)c.SdrCount; i++)
+            {
+                double gap = i == 0 ? side : c.SdrGap + 2 * (c.SdrClr + c.PocketWallT);
+                x += Math.Max(gap, SmaGrid(c) ? c.SmaPitch + c.SmaBodyR + (i == 0 ? c.SmaRecessD / 2 : c.SmaBodyR) : SmaGroupW(c, SmaN(c)));
+                xs.Add(x + c.SdrW / 2);
+                x += c.SdrW;
+            }
+            if (c.RtlCount >= 1)
+            {
+                // Set back, the dongle's strap is behind the PlutoSky's, so the pockets can sit closer.
+                x += xs.Count == 0 ? side : side + (RtlBack(c) > 0 ? c.SdrClr + c.PocketWallT + 1 : side + c.RtlGap);
+                xs.Add(x + c.RtlW / 2);
+                x += c.RtlW;
+            }
+            x += side;
+            return xs.Select(q => q - x / 2).ToList();
         }
-        public static double RtlX(Cfg c)
+        public static IEnumerable<double> SdrXs(Cfg c) { return SdrLayout(c).Take((int)c.SdrCount); }
+        public static double RtlX(Cfg c) { return SdrLayout(c).Last(); }
+        // Top face of the tray floor, above the bottom of the U.
+        static double TrayTop(Cfg c) { return c.PanelGap / 2 + 1.5 + c.TrayT; }
+        // Centres of the SMA bulkheads on the faceplate.
+        public static List<double[]> SmaCentres(Cfg c)
         {
-            int n = (int)c.SdrCount;
-            double pitch = c.SdrW + 2 * (c.SdrClr + c.PocketWallT) + c.SdrGap;
-            double last = n >= 1 ? (n - 1) / 2.0 * pitch + SdrShift(c) + PocketHalf(c, c.SdrW) : SdrShift(c);
-            return last + c.RtlGap + PocketHalf(c, c.RtlW);
+            var pts = new List<double[]>();
+            double y0 = TrayTop(c) + c.SmaRecessD / 2 + 0.2, y1 = c.UnitHeight - c.PanelGap / 2 - 2 - c.SmaRecessD / 2;
+            double left = double.NaN;                  // right edge of the case before this one
+            int n = SmaN(c), rows = (n + 1) / 2;
+            foreach (double x in SdrXs(c))
+            {
+                if (SmaGrid(c))
+                {
+                    double right = x - c.SdrW / 2 - c.SmaBodyR, top = y1 + 1;   // the bodies just clear the case
+                    if (!double.IsNaN(left)) right = (left + x - c.SdrW / 2 + c.SmaPitch) / 2;
+                    for (int i = 0; i < n; i++) pts.Add(new[] { right - (1 - i % 2) * c.SmaPitch, top - i / 2 * (top - y0) / (rows - 1) });
+                    left = x + c.SdrW / 2;
+                    continue;
+                }
+                double gw = SmaGroupW(c, n), edge = x - c.SdrW / 2;
+                double mid = double.IsNaN(left) ? edge - gw / 2 : (left + edge) / 2;
+                for (int i = 0; i < n; i++)
+                    pts.Add(new[] { mid - gw / 2 + c.SmaRecessD / 2 + i % 2 * c.SmaStagger, n == 1 ? (y0 + y1) / 2 : y1 - i * (y1 - y0) / (n - 1) });
+                left = x + c.SdrW / 2;
+            }
+            if (c.RtlCount >= 1)
+                for (int i = 0; i < (int)c.SmaPerRtl; i++)
+                    pts.Add(new[] { RtlX(c) + (i - ((int)c.SmaPerRtl - 1) / 2.0) * c.SmaRtlPitch,
+                                    c.SdrPortsFront >= 1 ? RtlWindowTop(c) + 2 * 1.5 + c.LabelH * 0.9 + c.SmaRecessD / 2 : (y0 + y1) / 2 });
+            return pts;
         }
 
         static PartDef SdrSled(Cfg c)
         {
             var p = Panel(c, "SDR_SLED_1U", 1, (int)c.SdrCount + " x PlutoSky R1" + (c.RtlCount >= 1 ? " + RTL-SDR V3" : "") + " SDR sled, 1U");
             p.PrintNote = "Tray floor down, faceplate standing up; no supports";
-            double g = c.PanelGap / 2, fo = c.RailOpening / 2 - 0.6, z0 = -c.PanelT, z1 = -c.PanelT - c.SdrL - 6;
+            double g = c.PanelGap / 2, fo = c.RailOpening / 2 - 0.6, z0 = -c.PanelT;
+            double endS = c.SdrCount >= 1 ? c.SdrL + 2 * c.SdrHeadT : 0, endR = c.RtlCount >= 1 ? RtlBack(c) + c.RtlL : 0;
+            double z1 = z0 - Math.Max(endS, endR) - c.SdrClr - c.PocketWallT - 3;
             double floorY = g + 1.5;                                   // tray floor sits just above the panel's bottom edge
             // Tray floor between the flanges, from the faceplate back.
             p.Boss(F, z1, z0 + 0.01, Loop.Rect(-fo, floorY, fo, floorY + c.TrayT));
             // Side walls continue the flanges back along the tray, so the tray isn't a cantilevered plate.
             foreach (double s in new[] { -1.0, 1.0 })
-                p.Boss(F, z1, z0 + 0.01, Loop.Rect(s * fo, floorY, s * (fo - c.FlangeT), floorY + c.PocketWallH + c.TrayT));
+                p.Boss(F, z1, z0 + 0.01, Loop.Rect(s * fo, floorY, s * (fo - c.FlangeT), floorY + c.TrayT + c.SdrSideH));
             double top = floorY + c.TrayT;
             var windows = new List<Loop>();
             var straps = new List<Loop>();
-            // Pocket: two side walls and a back stop, a strap slot each side, a faceplate window round the RF end.
-            Action<double, double, double, Loop> pocket = (x, cw, cl, window) =>
+            // Pocket from zf back to zb: two side walls from zw back, a stop at each back corner, clear of the jacks,
+            // and a strap slot each side. With frontStops, a stop at each front corner too.
+            Action<double, double, double, double, double, double, double, bool> pocket = (x, cw, zf, zb, zw, strapZ, stopW, frontStops) =>
             {
-                double w = cw / 2 + c.SdrClr;
+                double w = cw / 2 + c.SdrClr, zs = zb - c.SdrClr;
                 foreach (double s in new[] { -1.0, 1.0 })
-                    p.Boss(F, z0 - cl - c.SdrClr - c.PocketWallT, z0 + 0.01,
-                        Loop.Rect(x + s * w, top - 0.01, x + s * (w + c.PocketWallT), top + c.PocketWallH));
-                p.Boss(F, z0 - cl - c.SdrClr - c.PocketWallT, z0 - cl - c.SdrClr,
-                    Loop.Rect(x - w - c.PocketWallT, top - 0.01, x + w + c.PocketWallT, top + c.PocketWallH));
-                windows.Add(window);
-                foreach (double s in new[] { -1.0, 1.0 })
-                    straps.Add(Loop.Rect(x + s * (w + c.PocketWallT + 1), z0 - cl / 2 - c.StrapSlotL / 2,
-                                         x + s * (w + c.PocketWallT + 1 + c.StrapSlotW), z0 - cl / 2 + c.StrapSlotL / 2));
+                {
+                    p.Boss(F, zs - c.PocketWallT, zw, Loop.Rect(x + s * w, top - 0.01, x + s * (w + c.PocketWallT), top + c.PocketWallH));
+                    p.Boss(F, zs - c.PocketWallT, zs, Loop.Rect(x + s * (w + c.PocketWallT), top - 0.01, x + s * (cw / 2 - stopW), top + c.PocketWallH));
+                    if (frontStops)
+                        p.Boss(F, zf + c.SdrClr, zw, Loop.Rect(x + s * (w + c.PocketWallT), top - 0.01, x + s * (cw / 2 - stopW), top + c.PocketWallH));
+                    straps.Add(Loop.Rect(x + s * (w + c.PocketWallT + 1), strapZ - c.StrapSlotL / 2,
+                                         x + s * (w + c.PocketWallT + 1 + c.StrapSlotW), strapZ + c.StrapSlotL / 2));
+                }
             };
             foreach (double x in SdrXs(c))
             {
-                double yc = top + c.SdrH / 2;
-                pocket(x, c.SdrW, c.SdrL, Loop.Rect(x - c.SdrW / 2 + 4, yc - c.SdrWindowH / 2, x + c.SdrW / 2 - 4, yc + c.SdrWindowH / 2));
+                double yc = top + c.SdrH / 2, hw = c.SdrW / 2 - c.SdrWindowSide, zf = z0 - c.SdrHeadT;
+                pocket(x, c.SdrW, zf, zf - c.SdrL - c.SdrHeadT, SmaN(c) >= 1 ? z0 - c.SmaBodyL : z0 + 0.01, zf - c.SdrStrapZ, c.SdrWindowSide - 0.5, false);
+                windows.Add(Loop.Rect(x - hw, yc - c.SdrWindowH / 2, x + hw, yc + c.SdrWindowH / 2));
             }
             if (c.RtlCount >= 1)
             {
-                double x = RtlX(c), yc = top + c.RtlH / 2, h = c.RtlWindow / 2;
-                pocket(x, c.RtlW, c.RtlL, Loop.Rect(x - h, yc - h, x + h, yc + h));
+                bool back = RtlBack(c) > 0;
+                double x = RtlX(c), yc = top + c.RtlH / 2, h = c.RtlWindow / 2, zf = z0 - RtlBack(c);
+                pocket(x, c.RtlW, zf, zf - c.RtlL, back ? zf + c.SdrClr + c.PocketWallT : z0 + 0.01, c.SdrPortsFront >= 1 ? zf - c.StrapSlotL / 2 - 8 : zf - c.RtlL + c.StrapSlotL / 2 + 8, 4, back);
+                if (c.SdrPortsFront >= 1) windows.Add(Loop.Rect(x - c.RtlUsbW / 2, RtlWindowTop(c) - c.RtlUsbH, x + c.RtlUsbW / 2, RtlWindowTop(c)));
+                else
+                    if (!back) windows.Add(Loop.Rect(x - h, yc - h, x + h, yc + h));
             }
             p.CutOut(F, -c.PanelT - 1, 1, windows.ToArray());
             p.CutOut(T, floorY - 1, top + 1, straps.ToArray());
+            var sma = SmaCentres(c);
+            if (sma.Count > 0)
+            {
+                p.CutOut(F, -c.PanelT - 1, 1, sma.Select(q => Loop.Circle(q[0], q[1], c.SmaD / 2)).ToArray());
+                p.CutOut(F, -c.PanelT - 1, -c.SmaSkin, sma.Select(q => Loop.Circle(q[0], q[1], c.SmaRecessD / 2)).ToArray());
+            }
+            var labels = SdrLabelList(c);
+            if (labels.Count > 0) p.Ops.Add(new Op { Cut = true, Plane = F, From = -c.LabelDepth, To = 1, Labels = labels });
             p.At[1] = c.UBottom((int)c.SdrU);
             return p;
+        }
+
+        static string[] Names(string list) { return list.Split(',').Select(s => s.Trim()).ToArray(); }
+        // Engraved on the faceplate: a title over each device, and each bulkhead's name beside it, with an arrow to its hole.
+        static List<Label> SdrLabelList(Cfg c)
+        {
+            var list = new List<Label>();
+            string[] sn = Names(c.SdrLabels).Concat(Enumerable.Repeat("", 9)).Take((int)c.SmaPerSdr).Concat(Names(c.ExtLabels)).ToArray(), rn = Names(c.RtlLabels), tn = Names(c.SdrTitles);
+            var sma = SmaCentres(c);
+            int n = SmaN(c), k = 0;
+            double r = c.SmaRecessD / 2 + 0.5, topY = c.UnitHeight - c.PanelGap / 2 - 2.6 - c.TitleH;
+            for (int d = 0; d < (int)c.SdrCount; d++)
+            {
+                if (d < tn.Length && tn[d].Length > 0) list.Add(Label.At(tn[d], SdrXs(c).ElementAt(d), topY, c.TitleH, 0));
+                for (int i = 0; i < n; i++, k++)
+                    if (i < sn.Length && sn[i].Length > 0)
+                        list.Add(SmaGrid(c) ? Label.At(sn[i], sma[k][0], sma[k][1] - c.SmaBodyR - 0.6 - c.GridLabelH, c.GridLabelH, 0)
+                               : i % 2 == 0 ? Label.At("<" + sn[i], sma[k][0] + r, sma[k][1] - c.LabelH / 2, c.LabelH, -1)
+                                            : Label.At(sn[i] + ">", sma[k][0] - r, sma[k][1] - c.LabelH / 2, c.LabelH, 1));
+            }
+            if (c.RtlCount >= 1)
+            {
+                int d = (int)c.SdrCount;
+                if (d < tn.Length && tn[d].Length > 0) list.Add(Label.At(tn[d], RtlX(c), topY, c.TitleH, 0));
+                for (int i = 0; i < (int)c.SmaPerRtl; i++, k++)
+                    if (i < rn.Length && rn[i].Length > 0)
+                        list.Add(Label.At(rn[i], sma[k][0], sma[k][1] - r - 0.4 - c.LabelH * 0.9, c.LabelH * 0.9, 0));
+            }
+            return list;
         }
 
         // ---------------------------------------------------------------- Pi blades, 2U
@@ -293,6 +392,38 @@ namespace RackBuilder
             return p;
         }
 
+        // ---------------------------------------------------------------- keystone snap-in
+        // Two keystone ports in KWS's empty snap-in. File axes: x across the bay, y from the front face (-3) into the
+        // rack, z up. Its face is a plain 7 mm plate between the clips (z 284.62 to 342.08).
+        public const double KeyFace = -3, KeyPlateBack = 4, KeyPlateLo = 284.62, KeyPlateHi = 342.08, KeyMidX = -13.24;
+        public static double KeyPitch(Cfg c) { return c.KeyH + c.KeyClr + c.KeyHookRoom + c.KeyLatchRoom + c.KeyWeb; }
+        public static double KeyTunnelH(Cfg c) { return 2 * KeyPitch(c) - c.KeyWeb + 2 * c.KeyWall; }
+        // Section of one port through its middle, as (height, depth behind the face); mid: the middle of its opening.
+        static IEnumerable<double[]> KeyProfile(Cfg c, double mid)
+        {
+            double hh = (c.KeyH + c.KeyClr) / 2, d = mid - hh, u = mid + hh, back = c.KeyDepth, lip = c.KeyLip, bar = back - c.KeyBarT, lead = back - c.KeyBarLead;
+            double ut = u + c.KeyLatchRoom, ub = ut - c.KeyLatchBar, dt = d - c.KeyHookRoom, db = dt + c.KeyHookBar, ch = c.KeyBarLead;
+            return new[] {
+                new[] { d, -1 }, new[] { u, -1 }, new[] { u, lip }, new[] { ut, lip + c.KeyLatchRoom }, new[] { ut, bar }, new[] { ub, bar },
+                new[] { ub, lead }, new[] { ub + ch, back }, new[] { ub + ch, back + 1 }, new[] { db - ch, back + 1 }, new[] { db - ch, back },
+                new[] { db, lead }, new[] { db, bar }, new[] { dt, bar }, new[] { dt, lip + c.KeyHookRoom }, new[] { d, lip } };
+        }
+        public static void KeystonePorts(Cfg c, PartDef p)
+        {
+            p.Description = "Keystone snap-in, 2 ports (on KWS's snap-in template)";
+            p.Printed = true; p.Material = "PETG"; p.PrintNote = "Face down, like the other snap-ins; no supports";
+            p.FileBox = new[] { -26.28, -3, 272.31, -0.2, 26.6, 354.39 };
+            double hw = (c.KeyW + c.KeyClr) / 2, hh = (c.KeyH + c.KeyClr) / 2, lo = (KeyPlateLo + KeyPlateHi - KeyTunnelH(c)) / 2;
+            double back = KeyFace + c.KeyDepth;
+            p.Stock = new Op { Plane = T, From = KeyFace, To = KeyPlateBack, Loops = { Loop.Rect(KeyMidX - 9, KeyPlateLo, KeyMidX + 9, KeyPlateHi) } };
+            p.Boss(T, KeyPlateBack - 0.01, back, Loop.Rect(KeyMidX - hw - c.KeyWall, lo, KeyMidX + hw + c.KeyWall, lo + KeyTunnelH(c)));
+            for (int i = 0; i < 2; i++)
+            {
+                double z = lo + c.KeyWall + c.KeyHookRoom + hh + i * KeyPitch(c);
+                p.CutOut(R, KeyMidX - hw, KeyMidX + hw, Loop.Poly(KeyProfile(c, z).Select(q => new[] { q[0], KeyFace + q[1] })));
+            }
+        }
+
         // PlutoSky reference blocks, in the sled's pockets.
         static PartDef SdrBlock(Cfg c, int side)
         {
@@ -301,7 +432,13 @@ namespace RackBuilder
             var p = new PartDef { Name = side < 0 ? "REF_PLUTOSKY_L" : "REF_PLUTOSKY_R", Description = "PlutoSky R1 (reference only)",
                                   Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.SdrL, 0, Loop.Rect(-c.SdrW / 2, 0, c.SdrW / 2, c.SdrH));
-            p.At = new[] { x, c.UBottom((int)c.SdrU) + c.PanelGap / 2 + 1.5 + c.TrayT, -0.2 };
+            // Ports and SMAs as the case's plates are drawn: Ethernet, two USB-C and the SD slot; four SMAs 11 mm apart at the back.
+            double l = -c.SdrW / 2;
+            p.CutOut(F, -2, 1, Loop.Rect(l + 10.2, 7.8, l + 26.5, 21.6), Loop.Rect(l + 30.5, 7.8, l + 40.1, 11.4),
+                     Loop.Rect(l + 46, 7.8, l + 55.5, 11.4), Loop.Rect(l + 28.2, 4.2, l + 43.6, 6.7));
+            p.Boss(F, -c.SdrL - 10, -c.SdrL + 0.01, Enumerable.Range(0, 4).Select(i => Loop.Circle((i - 1.5) * 11, 8, 3.2)).ToArray());
+            p.At = new[] { x, c.UBottom((int)c.SdrU) + TrayTop(c), -c.SdrHeadT };
+            if (c.SdrPortsFront < 1) p.Instances.Add(new[] { p.At[0], p.At[1], -c.SdrHeadT - c.SdrL, 1 });   // turned round
             return p;
         }
 
@@ -310,15 +447,19 @@ namespace RackBuilder
             var p = new PartDef { Name = "REF_RTLSDR_V3", Description = "RTL-SDR Blog V3 (reference only)",
                                   Printed = false, Material = "-", Color = "#9aa0a6" };
             p.Boss(F, -c.RtlL, 0, Loop.Rect(-c.RtlW / 2, 0, c.RtlW / 2, c.RtlH));
-            p.At = new[] { RtlX(c), c.UBottom((int)c.SdrU) + c.PanelGap / 2 + 1.5 + c.TrayT, -0.2 };
+            // USB-A plug at one end, SMA at the other.
+            Loop usb = Loop.Rect(-6, c.RtlH / 2 - 2.25, 6, c.RtlH / 2 + 2.25), smaJack = Loop.Circle(0, c.RtlH / 2, 3.2);
+            bool usbFront = c.SdrPortsFront >= 1;
+            p.Boss(F, -0.01, usbFront ? c.RtlPlugL : 10, usbFront ? usb : smaJack);
+            p.Boss(F, -c.RtlL - (usbFront ? 10 : c.RtlPlugL), -c.RtlL + 0.01, usbFront ? smaJack : usb);
+            p.At = new[] { RtlX(c), c.UBottom((int)c.SdrU) + TrayTop(c), -0.2 - RtlBack(c) };
             return p;
         }
 
         // ---------------------------------------------------------------- KWS stand-in
         // A plain model of the KWS Rack v2 frame, drawn when no KWS files are placed: the four vertical legs,
-        // which are the rails. Each takes the M5 inserts, 3 per U, on its front face: the rear legs are a second
-        // 10-inch rail inside the rack, facing forward. Sizes are guesses until measured (KwsLegW, KwsLegD,
-        // KwsD). Reference only.
+        // which are the rails. Each takes the M5 inserts, 3 per U, in an 8 mm rail at its outer face: the rear rails face the back.
+        // Sizes measured from the KWS STEP. Reference only.
         public static double RearLegZ(Cfg c) { return -c.KwsD; }   // back face of the rear legs
         public static double KwsHalfW(Cfg c) { return c.RailOpening / 2 + c.KwsLegW; }
         static PartDef KwsStandIn(Cfg c)
@@ -326,19 +467,60 @@ namespace RackBuilder
             var p = new PartDef { Name = "REF_KWS_FRAME", Description = "KWS Rack v2 frame, stand-in (reference only)",
                                   Printed = false, Material = "-", Color = "#8a9099" };
             double x0 = c.RailOpening / 2, x1 = KwsHalfW(c), d = c.KwsLegD, zb = RearLegZ(c);
-            double y0 = c.RackBottom - c.KwsRing, y1 = c.RackTop + c.KwsRing;
+            double y0 = c.RackBottom - c.KwsRing, y1 = c.RackTop + c.KwsTopGap;
             foreach (double sx in new[] { -1.0, 1.0 })
                 foreach (double z in new[] { 0.0, zb + d })
                     p.Boss(T, y0, y1, Loop.ChamferRect(Lo(sx * x0, sx * x1), z - d, Hi(sx * x0, sx * x1), z, c.Chamfer));
-            // The heavy-duty base shelf between the legs, the bottom of the lowest U.
-            p.Boss(T, c.RackBottom, c.RackBottom + c.KwsBaseTop, Loop.Rect(-x1 + 17.4, zb + 4, x1 - 17.4, -3));
+            // The bottom ring: foot bars front and rear, side bars between them. No base plate: SWITCH_SHELF_1U replaces it.
+            foreach (double z in new[] { 0.0, zb + d })
+                p.Boss(T, y0, y0 + c.FootBarH, Loop.Rect(-x0 - 1, z - d, x0 + 1, z));
+            foreach (double sx in new[] { -1.0, 1.0 })
+                p.Boss(T, c.RackBottom - 12, c.RackBottom, Loop.Rect(sx * (x1 - 15), zb + d - 1, sx * x1, -d + 1));
+            // The legs are L-shaped: behind each rail there is room, so the rear rail's inner face is KwsRailT from the back.
+            p.CutOut(T, c.RackBottom, c.RackTop, new[] { -1.0, 1.0 }.SelectMany(sx => new[] {
+                Loop.Rect(sx * (x0 - 1), -d - 1, sx * (x0 + c.KwsRailW), -c.KwsRailT),
+                Loop.Rect(sx * (x0 - 1), zb + c.KwsRailT, sx * (x0 + c.KwsRailW), zb + d + 1) }).ToArray());
             var holes = new List<Loop>();
             for (int k = 0; k < (int)c.RackU; k++)
                 foreach (double y in new[] { 6.35, 22.225, 38.1 })
                     foreach (double sx in new[] { -1.0, 1.0 })
                         holes.Add(Loop.Circle(sx * c.HoleSpacing / 2, c.RackBottom + k * c.UnitHeight + y, 3.2));
             p.CutOut(F, -9, 1, holes.ToArray());
-            p.CutOut(F, zb + d - 9, zb + d + 1, holes.ToArray());
+            p.CutOut(F, zb - 1, zb + 9, holes.ToArray());
+            return p;
+        }
+
+        // The stand-in's top: plate with the 120 mm fan shroud, and the two handles. The real ones are KWS's top frame and
+        // the top-fan-plate remix in kws/layout.csv. Simplified shapes, reference only: don't print it.
+        static PartDef KwsTopStandIn(Cfg c)
+        {
+            var p = new PartDef { Name = "REF_KWS_TOP", Description = "KWS top with 120 mm fan shroud and handles, stand-in (reference only)",
+                                  Printed = false, Material = "-", Color = "#5f6b75" };
+            double x1 = KwsHalfW(c), zc = -c.KwsD / 2, y0 = c.RackTop + c.KwsTopGap, y1 = y0 + 8, yt = c.RackTop + c.KwsHandleUp, s = c.Fan120Screw / 2;
+            p.Boss(T, y0, y1, Loop.ChamferRect(-x1, -c.KwsD, x1, 0, c.Chamfer));
+            p.Boss(T, y1 - 0.01, y0 + c.FanShroudH, Loop.ChamferRect(-64, zc - 64, 64, zc + 64, 4));
+            var holes = new List<Loop> { Loop.Circle(0, zc, c.Fan120Hole / 2) };
+            foreach (double dx in new[] { -s, s }) foreach (double dz in new[] { -s, s }) holes.Add(Loop.Circle(dx, zc + dz, c.Fan120ScrewD / 2));
+            p.CutOut(T, y0 - 1, y0 + c.FanShroudH + 1, holes.ToArray());
+            foreach (double x in new[] { -x1, x1 - 20 })
+                p.Boss(R, x, x + 20,
+                    Loop.Poly(new[] { new[] { zc - 122, y1 - 0.01 }, new[] { zc + 122, y1 - 0.01 }, new[] { zc + 65, yt }, new[] { zc - 65, yt } }),
+                    Loop.Poly(new[] { new[] { zc - 90, y1 + 2 }, new[] { zc + 90, y1 + 2 }, new[] { zc + 57, yt - 12 }, new[] { zc - 57, yt - 12 } }));
+            return p;
+        }
+
+        // 120 mm fan on the shroud: frame, hub and the struts that hold it.
+        static PartDef Fan120Block(Cfg c)
+        {
+            var p = new PartDef { Name = "REF_FAN_120", Description = "120 mm fan (reference only)", Printed = false, Material = "-", Color = "#2b2f33" };
+            double s = c.Fan120Screw / 2;
+            var loops = new List<Loop> { Loop.ChamferRect(-60, -60, 60, 60, 4), Loop.Circle(0, 0, c.Fan120Hole / 2) };
+            foreach (double dx in new[] { -s, s }) foreach (double dz in new[] { -s, s }) loops.Add(Loop.Circle(dx, dz, c.Fan120ScrewD / 2));
+            p.Boss(T, 0, c.Fan120T, loops.ToArray());
+            p.Boss(T, 0, 4, Loop.Rect(-59, -2, 59, 2));
+            p.Boss(T, 0, 4, Loop.Rect(-2, -59, 2, 59));
+            p.Boss(T, 0, c.Fan120T - 2, Loop.Circle(0, 0, 20));
+            p.At = new[] { 0, c.RackTop + c.KwsTopGap + c.FanShroudH, -c.KwsD / 2 };
             return p;
         }
 
@@ -353,16 +535,37 @@ namespace RackBuilder
                 return new List<Tuple<int, string, string>>
                 {
                     Tuple.Create(panels, "M5 panel screw (length to suit the KWS rails)", "Panels into the KWS rail inserts (full rack)"),
+                    Tuple.Create(c.Laptops >= 2 ? 4 : 0, string.Format("M5 x {0:F0} socket head screw", c.DockBeamScrew), "DOCK_BEAMs to the DOCK_SIDEs, under the KWS feet: fit these first"),
+                    Tuple.Create(c.Laptops >= 1 ? 4 : 0, string.Format("M5 x {0:F0} socket head screw", c.Laptops >= 2 ? c.ClampScrew : 25), "FOOT_CLAMPs: fit them before the switch shelf"),
+                    Tuple.Create(c.Laptops >= 2 ? 8 : c.Laptops >= 1 ? 4 : 0, "M5 heat-set insert, 7 mm OD x 8 mm", c.Laptops >= 2 ? "4 in the DOCK_SIDEs' tops, 4 in the DOCK_BEAMs from below" : "LAPTOP_PODs, for the FOOT_CLAMPs"),
+                    Tuple.Create(c.SwitchBayU >= 1 ? 8 : 4, "M5 x 40 screw", "Shelves' rear tabs, through REAR_SPACER or XGS_PSU_TRAY, into the rear rail inserts"),
+                    Tuple.Create(c.SdrPortsFront >= 1 ? (int)(c.SdrCount * c.SmaPerSdr) : 0, "SMA bulkhead jumper, about 250 mm", "PlutoSkys: bulkhead jack with nut and washer, to an SMA plug"),
+                    Tuple.Create(c.SdrPortsFront >= 1 ? 0 : (int)(c.SdrCount * c.SmaPerSdr), "SMA bulkhead adapter, female both ends", "SDR sled patch holes, with nut and washer"),
+                    Tuple.Create(c.SdrPortsFront >= 1 ? 0 : (int)(c.SdrCount * c.SmaPerSdr), "SMA patch lead, male both ends, 150 mm", "PlutoSky SMA to a patch hole, at the front"),
+                    Tuple.Create(c.RtlCount >= 1 && c.SmaPerRtl >= 1 ? 1 : 0, c.SdrPortsFront >= 1 ? "SMA bulkhead jumper, about 200 mm" : "SMA bulkhead jumper, about 150 mm", "RTL-SDR: bulkhead jack with nut and washer, to an SMA plug"),
+                    Tuple.Create(c.RtlCount >= 1 ? Math.Max(0, (int)c.SmaPerRtl - 1) : 0, "SMA bulkhead adapter, female both ends", "RTL-SDR's EXT hole: an outside antenna's coax joins it at the back"),
+                    Tuple.Create(c.RtlCount >= 1 && c.SdrPortsFront >= 1 ? 1 : 0, "USB-A extension lead", "RTL-SDR"),
+                    Tuple.Create((int)(c.SdrCount * c.ExtPerSdr), "SMA bulkhead adapter, female both ends", "PlutoSkys' EXT holes, for outside antennas"),
+                    Tuple.Create((int)(c.SdrCount * c.ExtPerSdr), "SMA lead, male both ends, 100 to 150 mm", "EXT to a PlutoSky's TX or RX, at the front"),
+                    Tuple.Create(c.LeadClips.Trim().Length > 0 ? 1 : 0, "Network lead, 0.5 m", "XGS port 1 (LAN) to switch port 1, through the left LEAD_CLIPs"),
+                    Tuple.Create(HasPsu(c) ? 2 : 0, "Hook-and-loop strap, 20 mm", "XGS power supply on XGS_PSU_TRAY"),
+                    Tuple.Create(c.PiCluster >= 1 && c.SdrPortsFront < 1 ? (int)c.SdrCount : 0, "RJ45 keystone coupler", "PI_KEYSTONE_2, with a short Ethernet lead to each PlutoSky"),
                     Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", c.PiCluster >= 1 ? "Pis on their snap-in mounts" : "Pis on their sleds"),
-                };
+                }.Where(h => h.Item1 > 0).ToList();
             return new List<Tuple<int, string, string>>
             {
                 Tuple.Create(eia + railScrews + splice, "M5 heat-set insert, 7 mm OD x 8 mm", string.Format("{0} rail holes, {1} rail screws, {2} splices", eia, railScrews, splice)),
                 Tuple.Create(panels + railScrews + splice, "M5 x 16 button head screw", string.Format("{0} panels (full rack), {1} rails, {2} splices", panels, railScrews, splice)),
                 Tuple.Create(2 * braces + deck, "M5 x 30 socket head screw", string.Format("{0} braces, {1} drawer and cap", 2 * braces, deck)),
                 Tuple.Create(2 * braces + deck, "M5 hex nut", "In the brace and deck slots"),
+                Tuple.Create(c.SdrPortsFront >= 1 ? (int)(c.SdrCount * c.SmaPerSdr) : 0, "SMA bulkhead jumper, about 250 mm", "PlutoSkys: bulkhead jack with nut and washer, to an SMA plug"),
+                    Tuple.Create(c.SdrPortsFront >= 1 ? 0 : (int)(c.SdrCount * c.SmaPerSdr), "SMA bulkhead adapter, female both ends", "SDR sled patch holes, with nut and washer"),
+                    Tuple.Create(c.SdrPortsFront >= 1 ? 0 : (int)(c.SdrCount * c.SmaPerSdr), "SMA patch lead, male both ends, 150 mm", "PlutoSky SMA to a patch hole, at the front"),
+                    Tuple.Create(c.RtlCount >= 1 && c.SmaPerRtl >= 1 ? 1 : 0, c.SdrPortsFront >= 1 ? "SMA bulkhead jumper, about 200 mm" : "SMA bulkhead jumper, about 150 mm", "RTL-SDR: bulkhead jack with nut and washer, to an SMA plug"),
+                    Tuple.Create(c.RtlCount >= 1 ? Math.Max(0, (int)c.SmaPerRtl - 1) : 0, "SMA bulkhead adapter, female both ends", "RTL-SDR's EXT hole: an outside antenna's coax joins it at the back"),
+                    Tuple.Create(c.RtlCount >= 1 && c.SdrPortsFront >= 1 ? 1 : 0, "USB-A extension lead", "RTL-SDR"),
                 Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", "Pis on their sleds"),
-            };
+            }.Where(h => h.Item1 > 0).ToList();
         }
 
         // ---------------------------------------------------------------- frame
@@ -563,6 +766,10 @@ namespace RackBuilder
         {
             var p = new PartDef { Name = "REF_XGS88W", Description = "Sophos XGS 88w (reference only)", Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.XgsD, 0, Loop.Rect(-c.XgsW / 2, 0, c.XgsW / 2, c.XgsH));
+            // Ports, scaled from the drawing in Sophos's manual: 12 V, COM over USB, then 1/LAN and 3 over 2/WAN and 4.
+            if (c.XgsPortsFront >= 1)
+                p.CutOut(F, -2, 1, Loop.Circle(c.XgsDcX, 16, 5), Loop.Rect(-22, 25, -9, 36), Loop.Rect(-22, 13, -9, 19),
+                         Loop.Rect(16, 25, 28, 36), Loop.Rect(31, 25, 43, 36), Loop.Rect(16, 11, 28, 22), Loop.Rect(31, 11, 43, 22));
             double u0 = c.UBottom((int)c.XgsU + 1);
             p.At = new[] { 0, u0 + c.ShelfFloorY + c.ShelfFloorT, -1.5 };
             return p;
@@ -570,21 +777,101 @@ namespace RackBuilder
 
         // XGS 88w shelf, 2U: a front panel with a window for the XGS's front LEDs, a floor with side lips that runs back
         // to the rear rail, and two rear tabs that screw into the rear legs' inserts. Open at the back for the ports.
+        // The rear rail's inner face, the one gear inside the rack can screw to.
+        static double RearRailZ(Cfg c) { return -(c.KwsD - c.KwsRailT); }
+        // Front face of a shelf's rear tabs, in the shelf's own z. Their back faces are level with the front of the rear legs;
+        // a shelf reaching the rail itself would be too tall to print, so REAR_SPACER fills the gap.
+        static double ShelfBack(Cfg c) { return -(c.KwsD - c.KwsLegD) - c.PanelT + c.ShelfRearT; }
+        // Block between a shelf's rear tab and the rear rail; two long M5 go through the tab and the block into the rail.
+        static PartDef RearSpacer(Cfg c)
+        {
+            var p = new PartDef { Name = "REAR_SPACER", Description = "Spacer between a shelf's rear tab and the rear rail", Material = "PETG",
+                                  Color = "#f7b600", PrintNote = "Standing on end, holes vertical; no supports" };
+            double len = c.KwsLegD - c.KwsRailT, y0 = c.PanelGap / 2 + 0.6, y1 = c.UnitHeight - c.PanelGap / 2 - 0.6;
+            p.Boss(F, 0, len, Loop.ChamferRect(-6.5, y0, 6.5, y1, 1));
+            p.CutOut(F, -1, len + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(0, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
+            var us = new List<int>();
+            if (!HasPsu(c)) us.Add((int)c.XgsU + 1);
+            if (c.SwitchBayU >= 1) us.Add((int)c.SwitchBayU);
+            foreach (int u in us) foreach (int sx in new[] { -1, 1 })
+                p.Instances.Add(new[] { sx * c.HoleSpacing / 2, c.UBottom(u), RearRailZ(c), 0 });
+            return p;
+        }
+        // ---- The XGS's power supply, behind it. Rack z of the space it has: from the strap slots behind the XGS's stop to those at the tray's lip.
+        public static bool HasPsu(Cfg c) { return c.OwnFrame < 1 && c.XgsPsu >= 1 && c.XgsPortsFront >= 1; }
+        static double XgsStopZ(Cfg c) { return XgsBlock(c).At[2] - c.XgsD - 1; }   // front face of the stop
+        const double PsuStopT = 3;
+        public static double PsuZ1(Cfg c) { return XgsStopZ(c) - PsuStopT - 1.5 - c.PsuStrapW; }
+        public static double PsuZ0(Cfg c) { return -c.KwsD + PsuStopT + 1.5 + c.PsuStrapW; }
+        public static double PsuRoomW(Cfg c) { return c.XgsW + 1; }                // between the shelf's side lips
+        // Carries the shelf's floor on to the back of the frame. Its end blocks stand in for the shelf's two rear spacers. Origin: the
+        // back of the shelf, at the bottom of its lower U.
+        static PartDef PsuTray(Cfg c)
+        {
+            var p = new PartDef { Name = "XGS_PSU_TRAY", Description = "Extends XGS_SHELF_2U to the back of the frame, for the XGS's power supply", Material = "PETG",
+                                  Color = "#f7b600", PrintNote = "Floor down; no supports" };
+            double fy = c.ShelfFloorY, xy = fy + c.ShelfFloorT, len = c.KwsLegD - c.KwsRailT, fo = c.RailOpening / 2 - 0.6, zo = RearRailZ(c) + len;
+            double zb = -c.KwsD - zo, y1 = c.UnitHeight - c.PanelGap / 2 - 0.6;
+            p.Boss(T, fy, xy, Loop.Rect(-fo, zb, fo, 0));
+            foreach (int sx in new[] { -1, 1 })
+            {
+                p.Boss(F, -len, 0, Loop.ChamferRect(sx * (fo - 3), fy, sx * (c.HoleSpacing / 2 + 6.5), y1, 1));
+                p.Boss(F, zb, -len + 0.01, Loop.Rect(sx * (fo - 3), fy, sx * fo, y1 - 1));   // on between the rails, to the back
+                p.CutOut(F, -len - 1, 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(sx * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
+            }
+            p.Boss(F, zb, zb + PsuStopT, Loop.Rect(-fo, fy, fo, xy + c.PsuLipH));
+            p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -fo + 10, PsuZ0(c) - zo + 2, fo - 10, -2).ToArray());
+            p.CutOut(T, fy - 1, xy + 1, PsuStraps(c, PsuZ0(c) - zo - c.PsuStrapW));
+            p.At = new[] { 0, c.UBottom((int)c.XgsU + 1), zo };
+            return p;
+        }
+        static Loop[] PsuStraps(Cfg c, double z0)
+        {
+            return new[] { -1, 1 }.Select(s => Loop.Rect(s * c.PsuStrapX - c.StrapSlotL / 2, z0, s * c.PsuStrapX + c.StrapSlotL / 2, z0 + c.PsuStrapW)).ToArray();
+        }
+        static PartDef PsuBlock(Cfg c)
+        {
+            var p = new PartDef { Name = "REF_XGS_PSU", Description = "XGS 88w power supply (reference only, estimated)", Printed = false, Material = "-", Color = "#2b2f33" };
+            p.Boss(F, -c.PsuD, 0, Loop.ChamferRect(-c.PsuW / 2, 0, c.PsuW / 2, c.PsuH, 2));
+            p.At = new[] { 0, c.UBottom((int)c.XgsU + 1) + c.ShelfFloorY + c.ShelfFloorT, (PsuZ0(c) + PsuZ1(c) + c.PsuD) / 2 };
+            return p;
+        }
+
         static PartDef XgsShelf(Cfg c)
         {
             var p = Panel(c, "XGS_SHELF_2U", 2, "XGS 88w shelf, 2U: front panel, floor to the rear rail, rear tabs");
             p.PrintNote = "Standing on its front face, floor vertical; no supports";
             double fy = c.ShelfFloorY, ft = c.ShelfFloorT, xy = fy + ft;
-            double fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = -(c.KwsD - c.KwsLegD) + c.PanelT;   // local z of the rear rail face
+            double fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = ShelfBack(c);
             double hw = c.XgsW / 2 + 0.5;
-            // window in the face: the XGS front, less a 4 mm frame
+            // window in the face: the XGS's end (its ports and antennas, or its LEDs), less a 4 mm frame that stops it sliding out
             p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-c.XgsW / 2 + 4, xy + 4, c.XgsW / 2 - 4, xy + c.XgsH - 4, c.Chamfer));
+            if (c.XgsPortsFront >= 1)
+            {
+                // openings up from the window for the antenna hinges; the 12 V lead, coming forward over the XGS, goes through the left one
+                double wt = xy + c.XgsH - 4 - 0.01;
+                p.CutOut(F, -c.PanelT - 1, 1,
+                    Loop.Rect(-c.XgsAntennaX - c.XgsAntennaD / 2 - 3, wt, -c.XgsAntennaX + c.XgsAntennaD / 2 + 3, c.XgsNotchTop),
+                    Loop.Rect(c.XgsAntennaX - c.XgsAntennaD / 2 - 3, wt, c.XgsAntennaX + c.XgsAntennaD / 2 + 3, c.XgsNotchTop));
+            }
             // floor, side lips, rear cross bar
             p.Boss(T, fy, xy, Loop.Rect(-fi, -c.PanelT + 0.01, fi, back - c.ShelfRearT));
-            p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -hw + 8, -c.PanelT - c.FlangeDepth - 6, hw - 8, back + 20).ToArray());
+            bool psu = HasPsu(c);
+            double zs = XgsStopZ(c) - c.PanelT, zp = PsuZ1(c) - c.PanelT;   // front face of the stop, and of the power supply's space
+            p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -hw + 8, -c.PanelT - c.FlangeDepth - 6, hw - 8, psu ? zs + 2 : back + 20).ToArray());
+            if (psu)
+            {
+                p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -hw + 8, zp - 2, hw - 8, back + 2).ToArray());
+                p.CutOut(T, fy - 1, xy + 1, PsuStraps(c, zp));
+            }
             foreach (int sx in new[] { -1, 1 })
                 p.Boss(T, xy - 0.01, xy + c.ShelfLipH, Loop.Rect(sx * hw, -c.PanelT - c.FlangeDepth, sx * (hw + c.ShelfLipT), back - c.ShelfRearT));
-            p.Boss(F, back - c.ShelfRearT, back - c.ShelfRearT + 8, Loop.Rect(-fi, fy, fi, xy + c.ShelfLipH));
+            // a cross bar ties the tabs to the floor; with a power supply only its ends, outside the lips
+            foreach (var r in psu ? new[] { Loop.Rect(-fi, fy, -hw - 0.01, xy + c.ShelfLipH), Loop.Rect(hw + 0.01, fy, fi, xy + c.ShelfLipH) } : new[] { Loop.Rect(-fi, fy, fi, xy + c.ShelfLipH) })
+                p.Boss(F, back - c.ShelfRearT, back - c.ShelfRearT + 8, r);
+            // stop behind the XGS: plugging leads in at the front pushes it back
+            double sw = psu ? hw + 1 : 80;   // lip to lip, to stiffen the floor in place of the cross bar
+            p.Boss(T, xy - 0.01, xy + c.ShelfLipH, Loop.Rect(-sw, zs - PsuStopT, sw, zs));
             // rear tabs on the rear legs' front faces, with the bottom U's rail holes
             double tw = c.PanelWidth / 2;
             foreach (int sx in new[] { -1, 1 })
@@ -592,11 +879,18 @@ namespace RackBuilder
                 p.Boss(F, back - c.ShelfRearT, back, Loop.ChamferRect(sx * (tw - c.ShelfRearTabW - 4), fy, sx * tw, c.UnitHeight - c.PanelGap / 2, c.Chamfer));
                 p.CutOut(F, back - c.ShelfRearT - 1, back + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(sx * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
             }
+            // its name, in the middle of the plain top half
+            PanelName(c, p, c.XgsLabel, (c.XgsNotchTop + 2 * c.UnitHeight) / 2, c.XgsLabelH);
             p.At[1] = c.UBottom((int)c.XgsU + 1);
             return p;
         }
+        static void PanelName(Cfg c, PartDef p, string name, double y, double h)
+        {
+            if (name.Trim().Length > 0)
+                p.Ops.Add(new Op { Cut = true, Plane = F, From = -c.LabelDepth, To = 1, Labels = { Label.At(name.Trim(), 0, y - h / 2, h, 0) } });
+        }
 
-        // The two XGS antennas, origin at the connector on the XGS back panel (which faces the rack back): the RP-SMA
+        // The two XGS antennas, origin at the connector on the XGS's port side: the RP-SMA
         // connector and nut, the hinge knuckle, then the whip, up or straight out.
         static PartDef XgsAntenna(Cfg c)
         {
@@ -606,26 +900,29 @@ namespace RackBuilder
             p.Boss(F, hz, hz + hl, Loop.Rect(-r, -r, r, r + 2));
             if (c.XgsAntennaUp >= 1) p.Boss(T, r + 2, c.XgsAntennaL, Loop.Circle(0, hz + hl / 2, r));
             else p.Boss(F, hz + hl, hz + c.XgsAntennaL, Loop.Circle(0, 0, r));
-            // on the XGS back panel, pointing back: a half turn about the vertical
+            // on the XGS's port side: facing the rack front, or the back after a half turn about the vertical
             var x = XgsBlock(c).At;
-            double y = x[1] + c.XgsAntennaY, z = x[2] - c.XgsD;
-            p.Instances = new List<double[]> { new[] { -c.XgsAntennaX, y, z, 1 }, new[] { c.XgsAntennaX, y, z, 1 } };
+            bool front = c.XgsPortsFront >= 1;
+            double y = x[1] + c.XgsAntennaY, z = front ? x[2] : x[2] - c.XgsD;
+            p.Instances = new List<double[]> { new[] { -c.XgsAntennaX, y, z, front ? 0 : 1 }, new[] { c.XgsAntennaX, y, z, front ? 0 : 1 } };
             return p;
         }
 
+        static double SwitchFrontZ(Cfg c) { return -c.KwsRailT - c.SwGap; }   // wider than the rail opening, so it tucks in behind the rails
         static PartDef SwitchBlock(Cfg c)
         {
             var p = new PartDef { Name = "REF_CS101_8", Description = "Sophos CS101-8 (reference only)", Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.SwD, 0, Loop.Rect(-c.SwW / 2, 0, c.SwW / 2, c.SwH));
+            // Ports 1-8 from the left, then two SFP, scaled from the drawing in Sophos's manual.
+            p.CutOut(F, -2, 1, Enumerable.Range(0, 8).Select(i => -66.7 + 16 * i + (i > 3 ? 4.6 : 0)).Select(x => Loop.Rect(x - 6, 6.5, x + 6, 17.5))
+                .Concat(new[] { Loop.Rect(69, 6.5, 84, 16), Loop.Rect(93, 6.5, 108, 16) }).ToArray());
             p.At = c.OwnFrame >= 1 ? new[] { 0, c.BaseFloor, c.SkelFront - c.SwClr / 2 }
-                                   : new[] { 0, c.RackBottom + c.KwsBaseTop, -c.KwsLegD - 1 };
+                                   : new[] { 0, c.RackBottom + c.SwShelfTop, SwitchFrontZ(c) };
             return p;
         }
 
-        // KWS: the CS101-8 is wider than the rail opening, so it sits on the KWS base shelf behind the front legs.
-        // This 2U panel covers U8-U9 in front of it: a window at the switch's ports for the patch leads, and the
-        // standard vents either side, which are also the rack's air intake.
-        public static double BayWindowW(Cfg c) { return c.RailOpening - 2 * c.FlangeT - 14; }
+        // Width of the port window in SWITCH_SHELF_1U: nearly the whole rail opening.
+        public static double BayWindowW(Cfg c) { return c.RailOpening - 1.2 - 2 * c.FlangeT - 2; }
         // Honeycomb side plate, 3U: KWS's plain side plate with a hex grid. Drawn standing in the right-hand slot (YZ plane);
         // a half turn puts the same part in the left one. Three per side for 9U.
         static PartDef SideHoneyPlate(Cfg c)
@@ -647,6 +944,8 @@ namespace RackBuilder
         // Flat-topped hexagons, HexAF across the flats and HexWeb apart, centred in the box (u0, v0)-(u1, v1); only whole ones.
         public static IEnumerable<Loop> HexGrid(Cfg c, double u0, double v0, double u1, double v1)
         {
+            if (u0 > u1) { double t = u0; u0 = u1; u1 = t; }
+            if (v0 > v1) { double t = v0; v0 = v1; v1 = t; }
             double pitch = c.HexAF + c.HexWeb, r = c.HexAF / Math.Sqrt(3), du = pitch * Math.Sqrt(3) / 2;
             int nu = (int)Math.Floor((u1 - u0 - 2 * r) / du) + 1, nv = (int)Math.Floor((v1 - v0 - c.HexAF) / pitch) + 1;
             double uc = (u0 + u1) / 2 - (nu - 1) * du / 2, vc = (v0 + v1) / 2 - (nv - 1) * pitch / 2;
@@ -662,6 +961,34 @@ namespace RackBuilder
         // Cable clip for the rear legs: a plate on the rail insert (one M5) and a J hook that holds a bundle of up to
         // four Cat6 leads (16 x 21 mm inside), open on the rack-centre side so leads push in. Origin: the insert hole
         // on the rear rail face, +z forward.
+        // Holds the network leads against the front legs: LAN down the left one from the XGS to the switch, WAN up the right one to the XGS. A tab goes under a panel screw;
+        // beside the panel, an open channel takes two network leads, pushed in from the front. Origin: the screw, at the
+        // panel's front face. Turned upside down it fits the right leg.
+        static PartDef LeadClip(Cfg c)
+        {
+            var p = new PartDef { Name = "LEAD_CLIP", Description = "Lead clip for the front legs, under a panel screw", Material = "PETG",
+                                  Color = "#f7b600", PrintNote = "On its side (channel profile flat); no supports" };
+            p.Boss(T, -5, 5, Loop.Poly(LeadClipProfile()));
+            p.CutOut(F, -1, 4, Loop.Slot(0, 0, c.RackHoleSlot, c.RackHoleD));
+            foreach (int side in new[] { -1, 1 })
+                foreach (string s in Names((side < 0 ? c.LeadClips : c.WanClips).ToUpperInvariant()).Where(q => q.Length > 0))
+                {
+                    int u;
+                    if (s.Length < 2 || !int.TryParse(s.Substring(0, s.Length - 1), out u) || !(s.EndsWith("T") || s.EndsWith("B")))
+                        throw new ArgumentException((side < 0 ? "--LeadClips" : "--WanClips") + ": expected a U and T or B, such as 3T, not " + s);
+                    p.Instances.Add(new[] { side * c.HoleSpacing / 2, c.UBottom(u) + (s.EndsWith("T") ? 38.1 : 6.35), c.PanelT, 0, 0, 0, side < 0 ? 0 : 180 });
+                }
+            return p;
+        }
+        // (x, z): tab, inner wall and lip, then the channel floor, outer wall and lip, all 2.5 to 3 thick; a 6 mm mouth.
+        static IEnumerable<double[]> LeadClipProfile()
+        {
+            return new[] {
+                new[] { 6.5, 0.0 }, new[] { 6.5, 3.0 }, new[] { -6.5, 3.0 }, new[] { -6.5, 13.0 }, new[] { -12.5, 13.0 }, new[] { -12.5, 10.5 },
+                new[] { -9.0, 10.5 }, new[] { -9.0, 3.0 }, new[] { -22.0, 3.0 }, new[] { -22.0, 10.5 }, new[] { -18.5, 10.5 }, new[] { -18.5, 13.0 },
+                new[] { -24.5, 13.0 }, new[] { -24.5, 0.0 } };
+        }
+
         static PartDef CableClip(Cfg c)
         {
             var p = new PartDef { Name = "CABLE_CLIP", Description = "Cable clip for the rear legs (XGS leads)", Material = "PETG",
@@ -670,29 +997,9 @@ namespace RackBuilder
             p.CutOut(F, -1, 5, Loop.Circle(0, 0, c.M5Clear / 2));
             p.Boss(T, -6, 6, Loop.Poly(new[] { new[] { -8.0, 3.99 }, new[] { -5.0, 3.99 }, new[] { -5.0, 25 }, new[] { 11.0, 25 },
                 new[] { 11.0, 16 }, new[] { 14.0, 16 }, new[] { 14.0, 28 }, new[] { -8.0, 28 } }));
-            double z = -(c.KwsD - c.KwsLegD);
+            double z = RearRailZ(c);
             foreach (var u in c.ClipUs.Split(',').Select(t => int.Parse(t.Trim())))
                 p.Instances.Add(new[] { -c.HoleSpacing / 2, c.UBottom(u) + c.UnitHeight / 2, z, 0 });
-            return p;
-        }
-
-        // Cable bridge over the switch: a plate that lies on the switch's left end from just behind its ports to the
-        // back of the shelf, with three open hooks, and a leg down to the KWS base shelf at the back (zip-tie it through
-        // the shelf slots). The XGS leads come down the clips, run along it and drop into the ports.
-        static PartDef SwitchCableBridge(Cfg c)
-        {
-            var p = new PartDef { Name = "SWITCH_CABLE_BRIDGE", Description = "Cable bridge over the switch (XGS leads to its ports)",
-                                  Material = "PETG", Color = "#f7b600", PrintNote = "Plate down, hooks up; no supports" };
-            double shelf = c.RackBottom + c.KwsBaseTop, top = shelf + c.SwH + 0.5, t = c.BridgeT;
-            double x0 = c.BridgeX - c.BridgeW / 2, x1 = c.BridgeX + c.BridgeW / 2;
-            double zf = -c.KwsLegD - 1 - 8, zr = -(c.KwsD - c.KwsLegD) + 6;   // front end 8 mm behind the switch front; back
-            p.Boss(T, top, top + t, Loop.ChamferRect(x0, zr, x1, zf, 1));
-            p.Boss(F, zr, zr + t, Loop.Rect(x0, shelf, x1, top + 0.01));
-            p.Boss(T, shelf, shelf + t, Loop.Rect(x0, zr, x1, zr + 14));
-            p.CutOut(T, shelf - 1, shelf + t + 1, Loop.Slot((x0 + x1) / 2, zr + 9, 10, 3.5));
-            foreach (double zh in new[] { zf - 20, (zf + zr) / 2, zr + 25 })
-                p.Boss(F, zh - 6, zh + 6, Loop.Poly(new[] { new[] { x0, top + t - 0.01 }, new[] { x0 + 3, top + t - 0.01 }, new[] { x0 + 3, top + t + 13 },
-                    new[] { x1 - 3, top + t + 13 }, new[] { x1 - 3, top + t + 7 }, new[] { x1, top + t + 7 }, new[] { x1, top + t + 16 }, new[] { x0, top + t + 16 } }));
             return p;
         }
 
@@ -725,7 +1032,7 @@ namespace RackBuilder
         static double DockFloor(Cfg c) { return PodTop(c) - c.DockBeamT - DockWallH(c); }
         static readonly double[] DockBeamZ = { -27, -233 };
 
-        // Side wall, drawn on the right (a half turn makes the left): two ledges inside, hex vents, two inserts on top.
+        // Side wall, drawn on the right (a half turn makes the left): two ledges inside for the floor plates, hex vents, two inserts on top.
         static PartDef DockSide(Cfg c)
         {
             var p = new PartDef { Name = "DOCK_SIDE", Description = "Laptop dock side wall: two ledges, hex vents",
@@ -733,15 +1040,37 @@ namespace RackBuilder
             double y0 = DockFloor(c), xi = DockIn(c), xo = xi + c.DockWallT, d = c.KwsD, h = DockWallH(c);
             p.Boss(T, y0, y0 + h, Loop.ChamferRect(xi, 0, xo, -d, 2));
             foreach (double ly in new[] { 0.0, c.DockLedge + c.DockSlotH })
-                p.Boss(T, y0 + ly, y0 + ly + c.DockLedge, Loop.Rect(xi - c.DockLedgeW, 0, xi + 0.01, -d));
+            {
+                // half the ledge carries the floor plates' lips; a full-height stop at each end keeps the plates in
+                p.Boss(T, y0 + ly, y0 + ly + c.DockLedge / 2, Loop.Rect(xi - c.DockLedgeW, 0, xi + 0.01, -d));
+                p.Boss(T, y0 + ly + c.DockLedge / 2 - 0.01, y0 + ly + c.DockLedge, Loop.Rect(xi - c.DockLedgeW, 0, xi + 0.01, -c.DockStop));
+                p.Boss(T, y0 + ly + c.DockLedge / 2 - 0.01, y0 + ly + c.DockLedge, Loop.Rect(xi - c.DockLedgeW, -d + c.DockStop, xi + 0.01, -d));
+            }
             p.CutOut(R, xi - 0.01, xo + 0.01, HexGrid(c, -d + 40, y0 + 8, -40, y0 + h - 8).ToArray());
             foreach (double z in DockBeamZ)
-                p.CutOut(T, y0 + h - 10, y0 + h + 1, Loop.Circle(xi + c.DockWallT / 2, z, c.InsertHoleD / 2));
+                p.CutOut(T, y0 + h - c.DockInsertDepth, y0 + h + 1, Loop.Circle(xi + c.DockWallT / 2, z, c.InsertHoleD / 2));
             p.Instances = new List<double[]> { new[] { 0, 0, 0.0, 0 }, new[] { 0, 0, -c.KwsD, 1.0 } };
             return p;
         }
 
-        // Beam across the walls' tops under a KWS foot: counterbored M5 into each wall, an insert for the foot clamp.
+        // Solid floor of a laptop slot, in two halves so it fits the bed. Its lips rest on the walls' ledges, its top level with
+        // their end stops. The bottom slot's pair also lies on the desk.
+        static PartDef DockPlate(Cfg c)
+        {
+            var p = new PartDef { Name = "DOCK_FLOOR", Description = "Laptop dock solid floor, half a slot", Material = "PETG", Color = "#3d4752",
+                                  PrintNote = "Top face down; no supports" };
+            double g = c.DockPlateClr, xi = DockIn(c), len = (c.KwsD - 2 * c.DockStop - 3 * g) / 2, t = c.DockLedge;
+            p.Boss(T, 0, t, Loop.Rect(-(xi - c.DockLedgeW - g), -len / 2, xi - c.DockLedgeW - g, len / 2));
+            foreach (int s in new[] { -1, 1 })
+                p.Boss(T, t / 2, t, Loop.Rect(s * (xi - c.DockLedgeW - g - 0.01), -len / 2, s * (xi - g), len / 2));
+            for (int slot = 0; slot < 2; slot++)
+                foreach (int s in new[] { 1, -1 })
+                    p.Instances.Add(new[] { 0, DockFloor(c) + slot * (c.DockLedge + c.DockSlotH), -c.KwsD / 2 + s * (len + g) / 2, 0 });
+            return p;
+        }
+
+        // Beam across the walls' tops under a KWS foot: counterbored M5 into each wall, and an insert for each foot clamp, set
+        // from below so that the clamp's screw pulls it into a shoulder.
         static PartDef DockBeam(Cfg c)
         {
             var p = new PartDef { Name = "DOCK_BEAM", Description = "Laptop dock beam under a KWS foot",
@@ -751,8 +1080,9 @@ namespace RackBuilder
             foreach (int sx in new[] { -1, 1 })
             {
                 p.CutOut(T, b - 1, top + 1, Loop.Circle(sx * xb, 0, c.M5Clear / 2));
-                p.CutOut(T, top - 5.5, top + 1, Loop.Circle(sx * xb, 0, 4.6));
-                p.CutOut(T, top - 10, top + 1, Loop.Circle(sx * c.ClampX, -12, c.InsertHoleD / 2));
+                p.CutOut(T, top - c.DockBoreH, top + 1, Loop.Circle(sx * xb, 0, c.DockBoreD / 2));
+                p.CutOut(T, b - 1, top + 1, Loop.Circle(sx * c.ClampX, -12, c.M5Clear / 2));
+                p.CutOut(T, b - 1, b + c.InsertPocket, Loop.Circle(sx * c.ClampX, -12, c.InsertHoleD / 2));
             }
             p.Instances = new List<double[]> { new[] { 0, 0, DockBeamZ[0], 0 }, new[] { 0, 0, DockBeamZ[1], 1.0 } };
             return p;
@@ -779,8 +1109,8 @@ namespace RackBuilder
                                   Material = "PETG", Color = "#f7b600", PrintNote = "Strap down; no supports" };
             double h = c.FootBarH, w = 8;
             p.Boss(R, -w, w, Loop.Poly(new[] { new[] { -12.0, 0 }, new[] { -6.0, 0 }, new[] { -6.0, h - 0.5 }, new[] { 18.0, h - 0.5 },
-                                                 new[] { 18.0, h + 6 }, new[] { -12.0, h + 6 } }));
-            p.CutOut(T, -1, h + 7, Loop.Circle(0, 0, c.M5Clear / 2));
+                                                 new[] { 18.0, h + c.ClampStrapT }, new[] { -12.0, h + c.ClampStrapT } }));
+            p.CutOut(T, -1, h + c.ClampStrapT + 1, Loop.Circle(0, 0, c.M5Clear / 2));
             double top = PodTop(c), zf = -(c.KwsLegD + 5), zr = -(c.KwsD - c.KwsLegD - 5);
             foreach (int sx in new[] { -1, 1 })
             {
@@ -803,17 +1133,35 @@ namespace RackBuilder
             return p;
         }
 
-        static PartDef SwitchBay(Cfg c)
+        // Bottom shelf, 1U, in place of the KWS base plate: a window for the switch's ports, a vented floor to the rear rail
+        // with ribs under it, and rear tabs. The switch is wider than the rail opening: its front tucks in just behind the front
+        // rails, which stop it sliding out, and it overhangs the floor each side. It goes in from above, before the frame's top.
+        static PartDef SwitchShelf(Cfg c)
         {
-            // Its flanges start above the KWS base shelf, which reaches forward to just behind the panel.
-            var p = Panel(c, "SWITCH_BAY_2U", 2, "Switch bay front, 2U: port window and intake vents", c.KwsBaseTop + 1);
-            double y0 = c.KwsBaseTop - 1, y1 = c.KwsBaseTop + c.SwH + 2, w = BayWindowW(c) / 2;
-            p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-w, y0, w, y1, c.Chamfer));
-            double ventY = (y1 + 2 * c.UnitHeight) / 2;
-            if (2 * c.UnitHeight - c.PanelGap / 2 - y1 >= c.VentSlotD + 6)
-                p.CutOut(F, -c.PanelT - 1, 1, VentGrid(c, c.RailOpening / 2 - c.FlangeT - 6, ventY, 1).ToArray());
-            p.CutOut(F, -c.PanelT - 1, 1, VentGrid(c, c.RailOpening / 2 - c.FlangeT - 6, (c.PanelGap / 2 + y0) / 2, 1).ToArray());
-            p.At[1] = c.UBottom((int)c.SwitchBayU + 1);
+            double xy = c.SwShelfTop, fy = xy - c.SwShelfT, y0 = c.PanelGap / 2 + 0.6, fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = ShelfBack(c);
+            double w = BayWindowW(c) / 2, top = c.UnitHeight - c.PanelGap / 2;
+            // No flanges: the switch's front is where they would be. The window's edges cover 1 mm of the switch, top and bottom.
+            var p = Panel(c, "SWITCH_SHELF_1U", 1, "Bottom shelf for the CS101-8, 1U: window for the ports, floor to the rear rail", -1);
+            p.PrintNote = "Standing on its front face, floor vertical; no supports";
+            p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-w, xy + 1, w, xy + c.SwH - 1, c.Chamfer));
+            // floor, vents, ribs, rear cross bar
+            p.Boss(T, fy, xy, Loop.Rect(-fi, -c.PanelT + 0.01, fi, back - c.ShelfRearT));
+            p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -fi + 8, -c.PanelT - 8, fi - 8, back + 12).ToArray());
+            foreach (double x in new[] { -fi + 1.5, -45, 45, fi - 1.5 })
+                p.Boss(T, y0, fy + 0.01, Loop.Rect(x - 1.5, -c.PanelT + 0.01, x + 1.5, back - c.ShelfRearT));
+            p.Boss(F, back - c.ShelfRearT, back - c.ShelfRearT + 8, Loop.Rect(-fi, y0, fi, xy + c.ShelfLipH));
+            // stop behind the switch, SwStopGap clear of it (rack z to the shelf's own z: minus PanelT)
+            double zb = SwitchFrontZ(c) - c.PanelT - c.SwD - c.SwStopGap;
+            p.Boss(T, xy - 0.01, xy + c.SwStopBackH, Loop.Rect(-c.SwStopW / 2, zb - 3, c.SwStopW / 2, zb));
+            // rear tabs, with the U's rail holes
+            double tw = c.PanelWidth / 2;
+            foreach (int sx in new[] { -1, 1 })
+            {
+                p.Boss(F, back - c.ShelfRearT, back, Loop.ChamferRect(sx * (tw - c.ShelfRearTabW - 4), y0, sx * tw, top, c.Chamfer));
+                p.CutOut(F, back - c.ShelfRearT - 1, back + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(sx * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
+            }
+            PanelName(c, p, c.SwLabel, (xy + c.SwH - 1 + top) / 2, c.SwLabelH);   // in the bar over the window
+            p.At[1] = c.UBottom((int)c.SwitchBayU);
             return p;
         }
     }

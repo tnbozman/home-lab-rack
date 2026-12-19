@@ -10,7 +10,7 @@
     <Nullable>disable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <!-- Change if SOLIDWORKS is installed somewhere else, or pass /p:SWAPI="..." -->
-    <SWAPI Condition="'$(SWAPI)' == ''">C:\Program Files\Dassault Systemes\SOLIDWORKS 3DEXPERIENCE R2026x\SOLIDWORKS\api\redist</SWAPI>
+    <SWAPI Condition="'$(SWAPI)' == ''">C:\Program Files\Dassault Systemes\SOLIDWORKS 3DEXPERIENCE R2027x\SOLIDWORKS\api\redist</SWAPI>
   </PropertyGroup>
 
   <ItemGroup>

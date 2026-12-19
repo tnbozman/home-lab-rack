@@ -21,7 +21,7 @@ namespace RackBuilder
         public double RackHoleSlot = 2;        // holes are slotted sideways by this much for print/rail tolerance
         public double FlangeT = 3;             // stiffening flanges behind a panel, just inside the rail opening
         public double FlangeDepth = 14;        // how far the flanges reach back from the panel
-        public double RackU = 9;               // rails height in U, in whole modules
+        public double RackU = 6;               // rails height in U, in whole modules
 
         // ---- Design language: one chamfer size on every outside corner, one vent slot everywhere, on one grid.
         public double Chamfer = 1.5;
@@ -63,12 +63,27 @@ namespace RackBuilder
 
         // ---- Devices (Sophos operating instructions)
         public double XgsW = 200, XgsD = 180, XgsH = 44;      // XGS 88w
-        // XGS 88w: front to the rack front, ports and antennas to the back, on its own 2U shelf (XGS_SHELF_2U) that
-        // screws to the front and rear rails. Antennas: two RP-SMA dipoles on its back panel. Estimated sizes: check
+        public double XgsPortsFront = 1;       // 1: ports and antennas at the rack front, next to the switch's ports. 0: at the back
+        // XGS 88w on its own 2U shelf (XGS_SHELF_2U) that
+        // screws to the front and rear rails. Antennas: two RP-SMA dipoles on its port side, the Ethernet ports between them. Estimated sizes: check
         // yours. Pose 0 = straight out the back (default: hinged up they hit the top fan plate), 1 = hinged up.
-        public double XgsAntennaX = 80;        // connector centre from the XGS centre line, each side
-        public double XgsAntennaY = 22;        // connector centre above the XGS bottom
-        public double XgsAntennaL = 190, XgsAntennaD = 10, XgsAntennaUp = 0;
+        public double XgsAntennaX = 67;        // connector centre from the XGS centre line, each side
+        public double XgsAntennaY = 35;        // connector centre above the XGS bottom
+        public double XgsAntennaL = 168, XgsAntennaD = 13, XgsAntennaUp = 1;   // scaled from the drawing in Sophos's manual
+        // Top of the panel's two antenna openings, above the shelf's U. The XGS's 12 V lead, which comes forward over the XGS, goes out
+        // through the left one: it needs room for the lead between the XGS's top and this. XgsDcX is the 12 V socket.
+        public double XgsDcX = -37.6, XgsNotchTop = 56;
+        // Names engraved on the XGS and switch panels. Empty = none.
+        public string XgsLabel = "Sophos XGS 88(w)", SwLabel = "CS101-8";
+        public double XgsLabelH = 8, SwLabelH = 4;
+        // XGS_PSU_TRAY carries the shelf's floor on to the back of the frame, for the XGS's power supply. It takes the place of the shelf's
+        // two REAR_SPACERs, on the same screws. Straps go through slots behind the XGS's stop and in front of the tray's lip. 0 = no tray.
+        // The supply's own size (40 W, 12 V) isn't in Sophos's manual: PsuW, PsuD and PsuH are an estimate, so measure yours.
+        public double XgsPsu = 1, PsuW = 120, PsuD = 55, PsuH = 35;
+        public double PsuLipH = 12, PsuStrapX = 45, PsuStrapW = 3;
+        // LEAD_CLIPs on the front legs, each under a panel screw: the U, and T or B for its top or bottom hole. "" = none.
+        // LAN lead from the XGS to the switch down the left leg, WAN lead up the right one.
+        public string LeadClips = "3T,4T,5B", WanClips = "3T,4T,5B";
         public double ShelfFloorY = 2, ShelfFloorT = 3, ShelfLipH = 8, ShelfLipT = 3, ShelfRearTabW = 22, ShelfRearT = 4;
         public double SwW = 240, SwD = 105, SwH = 27;         // CS101-8
 
@@ -90,27 +105,60 @@ namespace RackBuilder
         // ---- 1U intake at the bottom: 0 = passive vents (quiet, the default); 1-4 = that many 40 mm fans
         public double Fan40Count = 0, Fan40Pitch = 48, Fan40Hole = 38, Fan40Screw = 32, Fan40ScrewD = 3.4;
 
-        // ---- SDR sled: PlutoSky R1 (aluminium case; SMA end to the front, Ethernet and USB-C to the back).
-        // Case sizes are estimates from the vendor's CAD: measure yours and pass --SdrW, --SdrH, --SdrL.
+        // ---- SDR sled: PlutoSky R1 (7020 + AD936x) in its printed case. One end plate has Ethernet, two USB-C and the
+        // SD card, the other four SMA. A 40 mm fan blows through the top. Sizes are from the case's STL files, plates included.
         public double SdrCount = 2;
-        public double SdrW = 60, SdrH = 30, SdrL = 97;
-        public double SdrGap = 20;             // between the two cases, for air
+        public double SdrPortsFront = 1;       // 1: Ethernet, USB-C and SD at the front, and the RTL-SDR's USB plug; 0: the SMAs at the front
+        public double SdrW = 64.8, SdrH = 32, SdrL = 86;
+        public double SdrHeadT = 3;            // room for the plates' screw heads, front and back
+        public double SdrStrapZ = 74;          // strap centre behind the case's front: clear of the fan, whichever way round the lid is
+        public double SdrGap = 16;             // least gap between two pockets; with bulkheads they set it
         public double SdrClr = 0.6;            // round each case in its pocket
-        public double SdrWindowH = 14;         // window in the faceplate round the SMA row
+        public double SdrWindowH = 28;         // window in the faceplate round the ports
+        public double SdrWindowSide = 7.4;     // case edge to window: the corner screws stay behind the faceplate
         public double TrayT = 2.5;             // tray floor
         public double PocketWallH = 6, PocketWallT = 2;
-        public double StrapSlotW = 3, StrapSlotL = 22;   // hook-and-loop strap slots beside each case
+        public double StrapSlotW = 2.5, StrapSlotL = 22;   // hook-and-loop strap slots beside each case
         // RTL-SDR Blog V3 dongle beside the PlutoSkys (aluminium case, SMA to the front, USB-A plug to the back on a
         // short extension). Body size is an estimate: measure yours and pass --RtlW, --RtlH, --RtlL. 0 = none.
         public double RtlCount = 1;
         public double RtlW = 25.5, RtlH = 13, RtlL = 70;
         public double RtlGap = 6;              // between the last PlutoSky's strap slot and the dongle's pocket
         public double RtlWindow = 11;          // square window in the faceplate round the SMA
+        // SMA bulkhead connectors (1/4-36 thread, nut and washer) in the faceplate, where antennas, outside coax and TX-RX
+        // attenuators screw on: SmaPerSdr zigzag left of each PlutoSky. Coax jumpers run forward beside the case from its
+        // SMAs at the back. The RTL-SDR's are side by side above its USB window. With --SdrPortsFront 0 short leads at the
+        // front join the PlutoSkys' SMAs to them, and the RTL-SDR sits RtlSetback behind its two; with SmaPerRtl = 0
+        // too it goes up to the faceplate and gets a window for its SMA.
+        // ExtPerSdr more per PlutoSky are pass-throughs: an outside antenna's coax joins one at the back, and a short lead at the front
+        // joins it to TX or RX. Over four holes a group is two straight columns, SmaPitch apart, each name under its hole.
+        public double SmaPerSdr = 4, SmaPerRtl = 2, ExtPerSdr = 2;
+        public double SmaPitch = 12, SmaBodyR = 4.7, GridLabelH = 3;   // SmaBodyR: half a connector's nut, across its corners
+        public double RtlSetback = 60;
+        public double SmaD = 6.6;              // hole for the 6.35 mm thread
+        public double SmaRecessD = 11, SmaSkin = 2;   // recess in the back, leaving SmaSkin of panel so enough thread sticks out
+        public double SmaStagger = 9.5;        // between the two columns of a zigzag
+        public double SmaRtlPitch = 14;
+        public double RtlPlugL = 19, RtlUsbW = 20, RtlUsbH = 12;   // USB-A plug: its tip ends flush with the faceplate; window for the extension lead's socket
+        // Engraved labels: the holes in order, top to bottom, then left to right. Empty = none.
+        public string SdrLabels = "TX1,RX1,TX2,RX2", ExtLabels = "EXT1,EXT2", RtlLabels = "RX,EXT", SdrTitles = "PLUTO 1,PLUTO 2,RTL-SDR";
+        public double LabelDepth = 0.6, LabelH = 3.4, TitleH = 4;   // depth, and height of a capital
+        public double SmaBodyL = 45;           // room behind a bulkhead for its body and a coax plug: no pocket walls there
+        public double SdrSideH = 20;           // tray side walls
+
+        // ---- Keystone snap-in for a spare bay of the KWS Pi cluster: KWS's empty snap-in (its template for remixes) with two
+        // ports, one above the other. The port is the one in the KWS keystone patch panel: a 2 mm lip, room behind it for
+        // the jack's hook (below) and spring latch (above), and a bar at the back that the latch clicks behind.
+        public double KeyW = 14.5, KeyH = 16, KeyClr = 0.2;       // opening, and print clearance added to it
+        public double KeyLip = 2, KeyDepth = 11.6;                // lip, and the whole port front to back
+        public double KeyHookRoom = 5.5, KeyLatchRoom = 2.5;      // cavity beyond the opening, below and above
+        public double KeyHookBar = 2, KeyLatchBar = 2.5, KeyBarT = 1.3, KeyBarLead = 0.8;
+        public double KeyWall = 1.2, KeyWeb = 1.6;                // round the ports, and between them
 
         // ---- Pi blades: 2U frame with card guides, Pis on vertical sleds that slide in from the front,
         // Ethernet and USB to the front (the hot-swap idea from the MyElectronics rack and mthorley's 2U rack).
         // PiCluster = 1 (KWS mode): use the KWS snap-in 8-bay Pi cluster from kws/layout.csv instead of these blades.
-        // Its layout rows put it at U5-U6; move them (y) too if you change PiU.
+        // Its layout rows put it at U4-U5; move them (y) too if you change PiU.
         public double PiCluster = 1;
         public double PiCount = 4;
         public double PiPitch = 30;            // sled spacing; Pi 5 + active cooler + USB stack needs about 28
@@ -124,11 +172,11 @@ namespace RackBuilder
 
         // ---- Rack layout: U positions, counted from the top (U1)
         public double XgsU = 1;                // 2U: U1-U2
-        public double SdrU = 4;
-        public double PiU = 5;                 // 2U: U5-U6
+        public double SdrU = 3;
+        public double PiU = 4;                 // 2U: U4-U5
         public double BlankU = 0;              // spare U for a solid blank; 0 = none (U7 is the PDU on KWS)
         public double FanU = 0;                // 1U intake panel; 0 = none (on KWS the switch bay takes in air)
-        public double SwitchBayU = 8;          // KWS: 2U, U8-U9, the CS101-8 on the KWS base behind a vented panel
+        public double SwitchBayU = 6;          // KWS: the CS101-8 on SWITCH_SHELF_1U, the bottom U
 
         public bool Preview, Scad;
 
@@ -142,24 +190,34 @@ namespace RackBuilder
         // legs' side faces, held by KWS side clips). SideHoneyX is the plate's inner face from the rack centre.
         public double SideHoney = 1, SidePlateD = 199, SidePlateH = 131, SidePlateT = 3, SideHoneyX = 136.45;
         public double HexAF = 14, HexWeb = 2.5, HexBorder = 10, HexBorderV = 7;   // hex across flats, web, solid edges
-        // XGS cables (up to 4: LAN1 to switch port 1 ...): from the XGS's back down the left rear leg in CABLE_CLIPs, then
-        // forward over the switch in SWITCH_CABLE_BRIDGE to its front ports. ClipUs: the U of each clip (middle hole).
-        public string ClipUs = "3,4,7";
-        public double BridgeW = 24, BridgeT = 3, BridgeX = -106;   // bridge width, plate, centre x (over the switch's left end)
+        // CABLE_CLIPs on the left rear rail, for leads that run down the back: the U of each (middle hole), comma-separated; "" = none.
+        public string ClipUs = "";
         // Laptops: 2 = LAPTOP DOCK under the rack (default): two side walls with ledges make two flat slots, laptops
         // closed, long side front to back (ends stick out ~42 mm front and back), and two beams on top carry the KWS feet.
         // 1 = upright pods beside the rack instead. FOOT_CLAMPs bolt the feet down either way.
         public double DockSlotH = 27, DockLedge = 4, DockLedgeW = 8, DockWallT = 14, DockBeamT = 12, DockBeamW = 50, DockClr = 2;
+        public double DockStop = 4, DockPlateClr = 0.3;   // solid floor plates: they drop between stops at the ends of the ledges
+        // Dock screws, M5 socket head: recess for the head in the beam (it ends up under the KWS foot), depth of the inserts in the
+        // walls' tops, and the screw lengths. The clamps' inserts go into the beam from below, against a shoulder.
+        public double DockBoreD = 10, DockBoreH = 5.5, DockInsertDepth = 10, DockBeamScrew = 16, ClampScrew = 30, ClampStrapT = 6;
         public double Laptops = 2, PodT = 24, PodInnerX = 98, LaptopGap = 8, LaptopSlotW = 26, LaptopSlotD = 18;
         public double LipH = 16, LipT = 4, KwsFootDrop = 34, FootBarH = 12, ClampX = 110;
         public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 13.5" (check)
         public double KwsW = 288;              // KWS frame outside width
         public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
+        public double KwsRailT = 8, KwsRailW = 16;   // the legs are L-shaped: the rail with the screw holes is this thick, and this wide from the opening
         public double KwsD = 260;               // front of the front legs to the back of the rear legs
         public double KwsRing = 34;             // how far the legs' end connectors run past the rack units
-        public double KwsBaseTop = 9;           // top of the heavy-duty base plate above the lowest U's bottom (its corner posts reach 30)
+        public double KwsTopGap = 4.5;          // top plate's underside above the highest U
+        public double KwsHandleUp = 62.4;       // top of the handles above the highest U
+        public double FanShroudH = 25, Fan120T = 25;   // stand-in only: shroud above the plate's underside (estimate), fan thickness
+        // SWITCH_SHELF_1U replaces the KWS base plate: floor top above the lowest U's bottom, ribs under it, a stop behind the switch.
+        public double SwShelfTop = 9, SwShelfT = 3, SwGap = 2;   // SwGap: switch front behind the front rails' inner face
+        public double SwStopGap = 1, SwStopBackH = 8, SwStopW = 160;
+        public string KwsDrop = "Bottom - Heavy Duty Shelf";   // bodies to delete from imported KWS files, by start of name: base plate and stoppers
         public string KwsDir = "kws/files";     // your downloaded KWS STLs; never committed
         public string KwsLayout = "kws/layout.csv";
+        public string Only = "";                // SOLIDWORKS: build just these parts (comma-separated names), no assembly
 
         static readonly Dictionary<string, string> Alias = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             { { "u", "RackU" }, { "depth", "FrameDepth" } };

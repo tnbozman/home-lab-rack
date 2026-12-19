@@ -27,6 +27,11 @@ namespace RackBuilder
                     p.Name, s[2], s[1], s[0], bed[2], bed[1], bed[0]));
             }
 
+            // An operation with no loops is a mistake in Parts.cs: OpenSCAD ignores it, SOLIDWORKS discards the empty sketch.
+            foreach (var p in parts)
+                for (int i = 0; i < p.Ops.Count; i++)
+                    need(p.Ops[i].Loops.Count + p.Ops[i].Labels.Count > 0, p.Name + " op " + (i + 1) + " has nothing to " + (p.Ops[i].Cut ? "cut" : "extrude") + ".");
+
             // Rack geometry.
             need(c.HoleSpacing < c.PanelWidth && c.RailOpening < c.HoleSpacing, "Rack sizes are inconsistent: need opening < hole spacing < panel width.");
             need(c.RackHoleSlot >= 0 && c.RackHoleSlot < 8, "RackHoleSlot should be 0-8 mm.");
@@ -56,10 +61,28 @@ namespace RackBuilder
             };
             take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, c.OwnFrame < 1 && c.PiCluster >= 1 ? "Pi cluster" : "Pi blades"); if (c.BlankU >= 1) take(c.BlankU, 1, "blank");
             if (c.FanU >= 1) take(c.FanU, 1, "intake panel");
-            if (c.OwnFrame < 1 && c.SwitchBayU >= 1) take(c.SwitchBayU, 2, "switch bay");
+            if (c.OwnFrame < 1 && c.SwitchBayU >= 1) take(c.SwitchBayU, 1, "switch shelf");
             need(c.XgsW <= c.RailOpening - 2 * c.FlangeT - 2, string.Format(
                 "XGS 88w ({0:F0} mm) doesn't fit between the panel flanges ({1:F1} mm).", c.XgsW, c.RailOpening - 2 * c.FlangeT));
             need(c.XgsH <= 2 * c.UnitHeight - 2, "XGS 88w is taller than 2U.");
+
+            // Labels: clear of every hole, window and nut in their panel, and of each other.
+            foreach (var p in parts.Where(q => q.Ops.Any(o => o.Labels.Count > 0)))
+            {
+                var text = p.Ops.SelectMany(q => q.Labels).ToList();
+                var holes = p.Ops.Where(q => q.Cut && q.Plane == SketchPlane.Front && q.To > 0).SelectMany(q => q.Loops).ToList();   // not the recesses in the back
+                var other = p.Ops.Where(q => q.Cut && q.Plane != SketchPlane.Front).Select(q => q.Box()).Where(b => b[5] > 0).ToList();   // through the face, such as a keystone
+                var box = p.Box();
+                foreach (var l in text)
+                {
+                    double u0 = l.U - 0.3, u1 = l.U + l.W + 0.3, v0 = l.V - 0.3, v1 = l.V + l.H + 0.3;
+                    need(v0 >= box[1] + 1 && v1 <= box[4] - 1 && u0 >= box[0] + 1 && u1 <= box[3] - 1, "The label " + l.S + " runs off " + p.Name + ".");
+                    need(!holes.Any(q => q.IsCircle
+                            ? Math.Pow(q.C[0] - Math.Max(u0, Math.Min(u1, q.C[0])), 2) + Math.Pow(q.C[1] - Math.Max(v0, Math.Min(v1, q.C[1])), 2) < Math.Pow(q.R == c.SmaD / 2 ? c.SmaBodyR : q.R, 2)
+                            : q.MinU < u1 && q.MaxU > u0 && q.MinV < v1 && q.MaxV > v0), "The label " + l.S + " runs into a hole in " + p.Name + ". Cut --LabelH or --TitleH, or shorten it.");
+                    need(!text.Any(q => q != l && q.U < u1 && q.U + q.W > u0 && q.V < v1 && q.V + q.H > v0), "The label " + l.S + " runs into another one on " + p.Name + ".");
+                }
+            }
 
             // SDR sled.
             if (c.SdrCount >= 1)
@@ -67,12 +90,44 @@ namespace RackBuilder
                 double edge = c.RtlCount >= 1 ? Parts.RtlX(c) + Parts.PocketHalf(c, c.RtlW) : Parts.SdrXs(c).Max() + Parts.PocketHalf(c, c.SdrW);
                 double room = c.RailOpening / 2 - 0.6 - c.FlangeT;
                 need(Parts.SdrXs(c).Min() - Parts.PocketHalf(c, c.SdrW) >= -room, "The PlutoSky pockets run past the left tray wall. Cut --SdrGap or --RtlGap.");
-                need(c.RtlCount < 1 || c.RtlWindow <= c.RtlH + 2, "RtlWindow is much taller than the RTL-SDR case.");
+                need(c.RtlCount < 1 || Parts.RtlBack(c) > 0 || c.RtlWindow <= c.RtlH + 2, "RtlWindow is much taller than the RTL-SDR case.");
                 need(edge <= room, string.Format("{0:F0} SDRs reach {1:F1} mm from the centre, past the tray walls at {2:F1} mm. Cut --SdrGap or --SdrCount.", c.SdrCount, edge, room));
                 need(c.PanelGap / 2 + 1.5 + c.TrayT + c.SdrH <= c.PanelHeight(1) + c.PanelGap / 2 - 0.5,
                      string.Format("A {0:F0} mm tall SDR on the tray is taller than 1U.", c.SdrH));
                 need(c.SdrWindowH <= c.SdrH - 2, "SdrWindowH is taller than the SDR case.");
+                // SMA bulkheads: clear of the tray walls and floor, each other, the windows and the panel edge.
+                var sma = Parts.SmaCentres(c);
+                double sr = c.SmaRecessD / 2, trayTop = c.PanelGap / 2 + 1.5 + c.TrayT;
+                need(sma.All(q => Math.Abs(q[0]) + sr <= room + 0.01), "An SMA bulkhead runs into the tray's side wall. Cut --SmaStagger or --SdrGap.");
+                need(sma.All(q => q[1] - sr >= trayTop && q[1] + sr <= c.UnitHeight - c.PanelGap / 2 - 0.99), "The SMA bulkheads are too close to the tray floor or the panel's top edge.");
+                need(sma.Count == 0 || (c.SmaD + 2 <= c.SmaRecessD && c.SmaSkin >= 1.5 && c.SmaSkin < c.PanelT), "SMA recess: it must be 2 mm wider than the hole and leave 1.5 mm of panel.");
+                for (int i = 0; i < sma.Count; i++)
+                    for (int j = 0; j < i; j++)
+                        need(Math.Sqrt(Math.Pow(sma[i][0] - sma[j][0], 2) + Math.Pow(sma[i][1] - sma[j][1], 2)) >= c.SmaRecessD + 0.99, "Two SMA bulkheads are less than 1 mm apart.");
+                foreach (var q in sma)
+                {
+                    foreach (double x in Parts.SdrXs(c))
+                        need(Math.Abs(q[0] - x) >= c.SdrW / 2 - c.SdrWindowSide + sr + 1.5, "An SMA bulkhead runs into a PlutoSky window.");
+                    need(c.RtlCount < 1 || Parts.RtlBack(c) > 0 || Math.Abs(q[0] - Parts.RtlX(c)) >= c.RtlWindow / 2 + sr + 1.5, "An SMA bulkhead runs into the RTL-SDR window.");
+                }
+                need(Parts.SmaN(c) <= 6, "Only six SMA holes fit beside each PlutoSky. Cut --SmaPerSdr or --ExtPerSdr.");
+                // Behind the panel each bulkhead's body and cable run beside the cases.
+                foreach (var q in sma)
+                    foreach (double x in Parts.SdrXs(c))
+                        need(Math.Abs(q[0] - x) >= c.SdrW / 2 + c.SmaBodyR - 0.01, "An SMA bulkhead's body runs into a PlutoSky.");
+                need(c.SdrWindowSide >= 7, "SdrWindowSide leaves the PlutoSky's corner screws in the window: nothing would stop the case sliding forward.");
+                need(c.SdrPortsFront >= 1 || c.SdrWindowSide <= c.SdrW / 2 - 16.5 - 5.5, "SdrWindowSide leaves no room for the antenna nuts.");
+                if (c.SdrPortsFront >= 1 && c.RtlCount >= 1)
+                    foreach (var q in sma.Skip((int)c.SdrCount * Parts.SmaN(c)))
+                        need(q[1] - 4.7 >= trayTop + c.RtlH + 2, "The RTL-SDR's bulkheads are too low: they run into the dongle.");
+                need(c.SdrPortsFront >= 1 || c.SmaPerRtl < 1 || c.RtlSetback >= 45, "RtlSetback leaves no room for the RTL-SDR's jumpers.");
+                need(c.OwnFrame >= 1 || Parts.RtlBack(c) + c.RtlL + 50 <= c.KwsD - c.KwsRailT, "The RTL-SDR sits too far back: no room for its USB lead. Cut --RtlSetback.");
+                need(c.SdrStrapZ + c.StrapSlotL / 2 <= c.SdrL + 1 && c.SdrStrapZ - c.StrapSlotL / 2 >= c.SmaBodyL - c.SdrHeadT, "SdrStrapZ puts the strap slots past the end of the pocket walls.");
             }
+
+            // Keystone snap-in: the ports fit the plain plate between KWS's clips.
+            need(Parts.KeyTunnelH(c) <= Parts.KeyPlateHi - Parts.KeyPlateLo - 2, "The keystone ports run into the snap-in's clips. Cut --KeyWeb or --KeyClr.");
+            need(c.KeyW + c.KeyClr + 2 * c.KeyWall <= 18, "The keystone ports are too wide for the snap-in.");
 
             // Pi blades.
             if (c.PiCount >= 1)
@@ -94,11 +149,36 @@ namespace RackBuilder
                 double span = c.KwsD - c.KwsLegD;
                 need(span >= c.XgsD + c.PanelT, string.Format(
                     "The KWS rear legs are {0:F0} mm behind the rail front; the XGS 88w needs {1:F0}. Check --KwsD.", span, c.XgsD + c.PanelT));
-                // The CS101-8 on the KWS base, behind the front legs: it must fit between the side connectors,
+                need(c.XgsAntennaX + c.XgsAntennaD / 2 + 3 <= c.XgsW / 2 - 4 && c.XgsAntennaY - c.XgsAntennaD / 2 >= 4, "The XGS antennas don't fit through the window in its shelf.");
+                need(c.XgsPortsFront < 1 || c.XgsNotchTop - (c.ShelfFloorY + c.ShelfFloorT + c.XgsH) >= (Parts.HasPsu(c) ? 6 : 1), "Under 6 mm over the XGS for its 12 V lead. Raise --XgsNotchTop.");
+                if (Parts.HasPsu(c))
+                {
+                    need(c.PsuD <= Parts.PsuZ1(c) - Parts.PsuZ0(c), string.Format("The XGS's power supply is {0:F0} mm deep; there is {1:F0} mm behind the XGS.", c.PsuD, Parts.PsuZ1(c) - Parts.PsuZ0(c)));
+                    need(c.PsuW + 30 <= Parts.PsuRoomW(c), string.Format("The XGS's power supply and its mains plug need {0:F0} mm; there is {1:F0} mm between the shelf's lips.", c.PsuW + 30, Parts.PsuRoomW(c)));
+                    need(c.ShelfFloorY + c.ShelfFloorT + c.PsuH + 5 <= 2 * c.UnitHeight, "The XGS's power supply is too tall for the XGS's 2U.");
+                }
+                need(c.KwsLegW + c.RailOpening / 2 - c.HoleSpacing / 2 >= 24.5, "LEAD_CLIP sticks out past the KWS leg.");
+                if (c.Laptops >= 2)
+                {
+                    // Laptop dock: each screw grips its 8 mm insert without running into the bottom of the hole or out of the beam.
+                    const double insert = 8;
+                    double shoulder = c.DockBeamT - c.InsertPocket, strap = c.FootBarH + c.ClampStrapT;
+                    need(shoulder >= 2.9, "Under 3 mm of shoulder over the clamps' inserts in DOCK_BEAM. Raise --DockBeamT.");
+                    need(c.ClampScrew >= strap + shoulder + insert - 1 && c.ClampScrew <= strap + c.DockBeamT + 0.01, "The foot clamps' screws are too short for their inserts, or stick out under the beam. Check --ClampScrew.");
+                    double into = c.DockBeamScrew - (c.DockBeamT - c.DockBoreH);
+                    need(into >= insert - 1 && into <= c.DockInsertDepth - 0.3, "The beams' screws are too short for the inserts in the walls, or hit the bottom of the hole. Check --DockBeamScrew.");
+                    need(c.DockBoreH >= 5.2 && c.DockBoreD >= 9.5 && c.DockWallT - c.DockBoreD >= 3.9, "The recess in DOCK_BEAM must take an M5 socket head (8.5 x 5) and leave 2 mm of beam outside it.");
+                    need(c.DockBeamT - c.DockBoreH >= 5, "Under 5 mm of beam below the screw head. Raise --DockBeamT.");
+                    need(c.DockWallT - c.InsertHoleD >= 6, "Under 3 mm of wall beside the inserts in DOCK_SIDE. Raise --DockWallT.");
+                }
+                // The CS101-8 on SWITCH_SHELF_1U, behind the front legs: it must fit between the side connectors,
                 // stay under U7, and its ports must show through the bay window.
                 need(c.SwW / 2 + 1 <= Parts.KwsHalfW(c) - 15.1, "The CS101-8 doesn't fit between the KWS side connectors.");
-                need(c.KwsBaseTop + c.SwH + 2 <= 2 * c.UnitHeight - c.PanelGap, "The CS101-8 on the KWS base is taller than the 2U switch bay.");
-                need(c.SwitchBayU + 1 == c.RackU || c.SwitchBayU < 1, "The switch bay has to be the bottom two U, on the KWS base.");
+                need(c.SwShelfTop + c.SwH - 1 + 5 <= c.UnitHeight - c.PanelGap / 2, "Under 5 mm of panel above the switch's window. Lower --SwShelfTop.");
+                need(c.SwGap >= 1 && c.SwStopGap >= 0.5, "The switch needs clearance: --SwGap at least 1, --SwStopGap at least 0.5.");
+                need(c.SwW / 2 + 2 <= c.RailOpening / 2 + c.KwsRailW, "The CS101-8 doesn't fit between the front legs behind the rails.");
+                need(c.SwShelfTop - c.SwShelfT >= 4, "Under 3 mm of rib below the switch shelf's floor. Raise --SwShelfTop.");
+                need(c.SwitchBayU == c.RackU || c.SwitchBayU < 1, "The switch shelf has to be the bottom U: it replaces the KWS base.");
                 need(Parts.BayWindowW(c) >= 160, "The switch bay window is too narrow for the ports.");
                 need(c.HoleSpacing / 2 - 3.2 >= c.RailOpening / 2 + 2 && c.HoleSpacing / 2 + 3.2 <= Parts.KwsHalfW(c) - 2, "The insert holes don't fit in the KWS legs. Check --KwsLegW.");
             }
