@@ -13,3 +13,13 @@ updates:
       nuget:
         patterns: ["*"]
     open-pull-requests-limit: 5
+
+  # Python packages for tools/*.py, from pyproject.toml and uv.lock.
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      python:
+        patterns: ["*"]
+    open-pull-requests-limit: 5

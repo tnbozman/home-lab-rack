@@ -2,3 +2,5 @@ bin/
 obj/
 out/
 kws/files/
+.venv/
+__pycache__/

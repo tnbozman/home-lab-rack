@@ -1,0 +1,18 @@
+[project]
+name = "rackbuilder-tools"
+version = "0.1.0"
+description = "Mesh tools for RackBuilder: STEP/3MF to STL, clash check, KWS remix"
+requires-python = ">=3.11"
+dependencies = [
+    "cadquery-ocp",
+    "lxml",
+    "manifold3d",
+    "networkx",
+    "numpy",
+    "scipy",
+    "shapely",
+    "trimesh",
+]
+
+[tool.uv]
+package = false
