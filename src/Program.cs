@@ -39,6 +39,14 @@ namespace RackBuilder
                 Console.WriteLine("This is the Preview build, without SOLIDWORKS. Use --preview or --scad, or build RackBuilder.csproj on Windows.");
                 return 0;
 #else
+                if (cfg.Only.Length > 0)
+                {
+                    var names = cfg.Only.Split(',').Select(s => s.Trim()).ToList();
+                    var unknown = names.Where(n => !parts.Any(p => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase))).ToList();
+                    if (unknown.Count > 0) throw new ArgumentException("--Only: no part named " + string.Join(", ", unknown));
+                    parts = parts.Where(p => names.Contains(p.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+                }
+                dir = Path.GetFullPath(dir);   // SOLIDWORKS has its own working folder
                 Directory.CreateDirectory(dir);
                 return SwBuilder.Build(cfg, parts, dir);
 #endif

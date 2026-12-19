@@ -32,15 +32,15 @@ namespace RackBuilder
                 list.RemoveAll(q => q.Name == "SWITCH_BASE" || q.Name == "TOP_CAP" || (q.Name == "BLANK_1U" && c.BlankU < 1)
                                     || ((q.Name == "INTAKE_VENT_1U" || q.Name == "FAN_PANEL_1U") && c.FanU < 1));
                 if (c.PiCluster >= 1) list.RemoveAll(q => q.Name == "PI_BLADE_FRAME_2U" || q.Name == "PI_SLED");
-                if (c.SwitchBayU >= 1) list.Add(SwitchBay(c));
+                if (c.SwitchBayU >= 1) list.Add(SwitchShelf(c));
                 if (c.SideHoney >= 1) list.Add(SideHoneyPlate(c));
                 list.Add(XgsShelf(c));
+                list.Add(RearSpacer(c));
                 list.Add(CableClip(c));
-                list.Add(SwitchCableBridge(c));
                 if (c.Laptops >= 2) { list.Add(DockSide(c)); list.Add(DockBeam(c)); list.Add(FootClamp(c)); list.Add(DockLaptop(c, 0)); list.Add(DockLaptop(c, 1)); }
                 else if (c.Laptops >= 1) { list.Add(LaptopPod(c)); list.Add(FootClamp(c)); list.Add(LaptopBlock(c, 1)); list.Add(LaptopBlock(c, -1)); }
                 var lib = Library.Load(c);
-                list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c) });
+                list.AddRange(lib.Count > 0 ? lib : new List<PartDef> { KwsStandIn(c), KwsTopStandIn(c), Fan120Block(c) });
                 return list;
             }
             int modules = (int)Math.Round(c.RackU / c.ModuleU);
@@ -92,8 +92,11 @@ namespace RackBuilder
             p.Boss(F, -c.PanelT, 0, Loop.ChamferRect(-w, g, w, h - g, c.Chamfer));
             double fo = c.RailOpening / 2 - 0.6, fi = fo - c.FlangeT;
             double f0 = Math.Max(g + 2, flangeFrom);
-            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(-fo, f0, -fi, h - g - 2));
-            p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(fi, f0, fo, h - g - 2));
+            if (flangeFrom >= 0)   // negative: no flanges
+            {
+                p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(-fo, f0, -fi, h - g - 2));
+                p.Boss(F, -c.PanelT - c.FlangeDepth, -c.PanelT + 0.01, Loop.Rect(fi, f0, fo, h - g - 2));
+            }
             var holes = new List<Loop>();
             foreach (double y in PanelHoleYs(c, u))
                 foreach (double s in new[] { -1.0, 1.0 })
@@ -316,9 +319,8 @@ namespace RackBuilder
 
         // ---------------------------------------------------------------- KWS stand-in
         // A plain model of the KWS Rack v2 frame, drawn when no KWS files are placed: the four vertical legs,
-        // which are the rails. Each takes the M5 inserts, 3 per U, on its front face: the rear legs are a second
-        // 10-inch rail inside the rack, facing forward. Sizes are guesses until measured (KwsLegW, KwsLegD,
-        // KwsD). Reference only.
+        // which are the rails. Each takes the M5 inserts, 3 per U, in an 8 mm rail at its outer face: the rear rails face the back.
+        // Sizes measured from the KWS STEP. Reference only.
         public static double RearLegZ(Cfg c) { return -c.KwsD; }   // back face of the rear legs
         public static double KwsHalfW(Cfg c) { return c.RailOpening / 2 + c.KwsLegW; }
         static PartDef KwsStandIn(Cfg c)
@@ -326,19 +328,60 @@ namespace RackBuilder
             var p = new PartDef { Name = "REF_KWS_FRAME", Description = "KWS Rack v2 frame, stand-in (reference only)",
                                   Printed = false, Material = "-", Color = "#8a9099" };
             double x0 = c.RailOpening / 2, x1 = KwsHalfW(c), d = c.KwsLegD, zb = RearLegZ(c);
-            double y0 = c.RackBottom - c.KwsRing, y1 = c.RackTop + c.KwsRing;
+            double y0 = c.RackBottom - c.KwsRing, y1 = c.RackTop + c.KwsTopGap;
             foreach (double sx in new[] { -1.0, 1.0 })
                 foreach (double z in new[] { 0.0, zb + d })
                     p.Boss(T, y0, y1, Loop.ChamferRect(Lo(sx * x0, sx * x1), z - d, Hi(sx * x0, sx * x1), z, c.Chamfer));
-            // The heavy-duty base shelf between the legs, the bottom of the lowest U.
-            p.Boss(T, c.RackBottom, c.RackBottom + c.KwsBaseTop, Loop.Rect(-x1 + 17.4, zb + 4, x1 - 17.4, -3));
+            // The bottom ring: foot bars front and rear, side bars between them. No base plate: SWITCH_SHELF_1U replaces it.
+            foreach (double z in new[] { 0.0, zb + d })
+                p.Boss(T, y0, y0 + c.FootBarH, Loop.Rect(-x0 - 1, z - d, x0 + 1, z));
+            foreach (double sx in new[] { -1.0, 1.0 })
+                p.Boss(T, c.RackBottom - 12, c.RackBottom, Loop.Rect(sx * (x1 - 15), zb + d - 1, sx * x1, -d + 1));
+            // The legs are L-shaped: behind each rail there is room, so the rear rail's inner face is KwsRailT from the back.
+            p.CutOut(T, c.RackBottom, c.RackTop, new[] { -1.0, 1.0 }.SelectMany(sx => new[] {
+                Loop.Rect(sx * (x0 - 1), -d - 1, sx * (x0 + c.KwsRailW), -c.KwsRailT),
+                Loop.Rect(sx * (x0 - 1), zb + c.KwsRailT, sx * (x0 + c.KwsRailW), zb + d + 1) }).ToArray());
             var holes = new List<Loop>();
             for (int k = 0; k < (int)c.RackU; k++)
                 foreach (double y in new[] { 6.35, 22.225, 38.1 })
                     foreach (double sx in new[] { -1.0, 1.0 })
                         holes.Add(Loop.Circle(sx * c.HoleSpacing / 2, c.RackBottom + k * c.UnitHeight + y, 3.2));
             p.CutOut(F, -9, 1, holes.ToArray());
-            p.CutOut(F, zb + d - 9, zb + d + 1, holes.ToArray());
+            p.CutOut(F, zb - 1, zb + 9, holes.ToArray());
+            return p;
+        }
+
+        // The stand-in's top: plate with the 120 mm fan shroud, and the two handles. The real ones are KWS's top frame and
+        // the top-fan-plate remix in kws/layout.csv. Simplified shapes, reference only: don't print it.
+        static PartDef KwsTopStandIn(Cfg c)
+        {
+            var p = new PartDef { Name = "REF_KWS_TOP", Description = "KWS top with 120 mm fan shroud and handles, stand-in (reference only)",
+                                  Printed = false, Material = "-", Color = "#5f6b75" };
+            double x1 = KwsHalfW(c), zc = -c.KwsD / 2, y0 = c.RackTop + c.KwsTopGap, y1 = y0 + 8, yt = c.RackTop + c.KwsHandleUp, s = c.Fan120Screw / 2;
+            p.Boss(T, y0, y1, Loop.ChamferRect(-x1, -c.KwsD, x1, 0, c.Chamfer));
+            p.Boss(T, y1 - 0.01, y0 + c.FanShroudH, Loop.ChamferRect(-64, zc - 64, 64, zc + 64, 4));
+            var holes = new List<Loop> { Loop.Circle(0, zc, c.Fan120Hole / 2) };
+            foreach (double dx in new[] { -s, s }) foreach (double dz in new[] { -s, s }) holes.Add(Loop.Circle(dx, zc + dz, c.Fan120ScrewD / 2));
+            p.CutOut(T, y0 - 1, y0 + c.FanShroudH + 1, holes.ToArray());
+            foreach (double x in new[] { -x1, x1 - 20 })
+                p.Boss(R, x, x + 20,
+                    Loop.Poly(new[] { new[] { zc - 122, y1 - 0.01 }, new[] { zc + 122, y1 - 0.01 }, new[] { zc + 65, yt }, new[] { zc - 65, yt } }),
+                    Loop.Poly(new[] { new[] { zc - 90, y1 + 2 }, new[] { zc + 90, y1 + 2 }, new[] { zc + 57, yt - 12 }, new[] { zc - 57, yt - 12 } }));
+            return p;
+        }
+
+        // 120 mm fan on the shroud: frame, hub and the struts that hold it.
+        static PartDef Fan120Block(Cfg c)
+        {
+            var p = new PartDef { Name = "REF_FAN_120", Description = "120 mm fan (reference only)", Printed = false, Material = "-", Color = "#2b2f33" };
+            double s = c.Fan120Screw / 2;
+            var loops = new List<Loop> { Loop.ChamferRect(-60, -60, 60, 60, 4), Loop.Circle(0, 0, c.Fan120Hole / 2) };
+            foreach (double dx in new[] { -s, s }) foreach (double dz in new[] { -s, s }) loops.Add(Loop.Circle(dx, dz, c.Fan120ScrewD / 2));
+            p.Boss(T, 0, c.Fan120T, loops.ToArray());
+            p.Boss(T, 0, 4, Loop.Rect(-59, -2, 59, 2));
+            p.Boss(T, 0, 4, Loop.Rect(-2, -59, 2, 59));
+            p.Boss(T, 0, c.Fan120T - 2, Loop.Circle(0, 0, 20));
+            p.At = new[] { 0, c.RackTop + c.KwsTopGap + c.FanShroudH, -c.KwsD / 2 };
             return p;
         }
 
@@ -353,6 +396,7 @@ namespace RackBuilder
                 return new List<Tuple<int, string, string>>
                 {
                     Tuple.Create(panels, "M5 panel screw (length to suit the KWS rails)", "Panels into the KWS rail inserts (full rack)"),
+                    Tuple.Create(c.SwitchBayU >= 1 ? 8 : 4, "M5 x 40 screw", "Shelves' rear tabs, through REAR_SPACER, into the rear rail inserts"),
                     Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", c.PiCluster >= 1 ? "Pis on their snap-in mounts" : "Pis on their sleds"),
                 };
             return new List<Tuple<int, string, string>>
@@ -570,12 +614,31 @@ namespace RackBuilder
 
         // XGS 88w shelf, 2U: a front panel with a window for the XGS's front LEDs, a floor with side lips that runs back
         // to the rear rail, and two rear tabs that screw into the rear legs' inserts. Open at the back for the ports.
+        // The rear rail's inner face, the one gear inside the rack can screw to.
+        static double RearRailZ(Cfg c) { return -(c.KwsD - c.KwsRailT); }
+        // Front face of a shelf's rear tabs, in the shelf's own z. Their back faces are level with the front of the rear legs;
+        // a shelf reaching the rail itself would be too tall to print, so REAR_SPACER fills the gap.
+        static double ShelfBack(Cfg c) { return -(c.KwsD - c.KwsLegD) - c.PanelT + c.ShelfRearT; }
+        // Block between a shelf's rear tab and the rear rail; two long M5 go through the tab and the block into the rail.
+        static PartDef RearSpacer(Cfg c)
+        {
+            var p = new PartDef { Name = "REAR_SPACER", Description = "Spacer between a shelf's rear tab and the rear rail", Material = "PETG",
+                                  Color = "#f7b600", PrintNote = "Standing on end, holes vertical; no supports" };
+            double len = c.KwsLegD - c.KwsRailT, y0 = c.PanelGap / 2 + 0.6, y1 = c.UnitHeight - c.PanelGap / 2 - 0.6;
+            p.Boss(F, 0, len, Loop.ChamferRect(-6.5, y0, 6.5, y1, 1));
+            p.CutOut(F, -1, len + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(0, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
+            var us = new List<int> { (int)c.XgsU + 1 };
+            if (c.SwitchBayU >= 1) us.Add((int)c.SwitchBayU);
+            foreach (int u in us) foreach (int sx in new[] { -1, 1 })
+                p.Instances.Add(new[] { sx * c.HoleSpacing / 2, c.UBottom(u), RearRailZ(c), 0 });
+            return p;
+        }
         static PartDef XgsShelf(Cfg c)
         {
             var p = Panel(c, "XGS_SHELF_2U", 2, "XGS 88w shelf, 2U: front panel, floor to the rear rail, rear tabs");
             p.PrintNote = "Standing on its front face, floor vertical; no supports";
             double fy = c.ShelfFloorY, ft = c.ShelfFloorT, xy = fy + ft;
-            double fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = -(c.KwsD - c.KwsLegD) + c.PanelT;   // local z of the rear rail face
+            double fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = ShelfBack(c);
             double hw = c.XgsW / 2 + 0.5;
             // window in the face: the XGS front, less a 4 mm frame
             p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-c.XgsW / 2 + 4, xy + 4, c.XgsW / 2 - 4, xy + c.XgsH - 4, c.Chamfer));
@@ -613,19 +676,18 @@ namespace RackBuilder
             return p;
         }
 
+        static double SwitchFrontZ(Cfg c) { return -c.KwsRailT - c.SwGap; }   // wider than the rail opening, so it tucks in behind the rails
         static PartDef SwitchBlock(Cfg c)
         {
             var p = new PartDef { Name = "REF_CS101_8", Description = "Sophos CS101-8 (reference only)", Printed = false, Material = "-", Color = "#3a6ea5" };
             p.Boss(F, -c.SwD, 0, Loop.Rect(-c.SwW / 2, 0, c.SwW / 2, c.SwH));
             p.At = c.OwnFrame >= 1 ? new[] { 0, c.BaseFloor, c.SkelFront - c.SwClr / 2 }
-                                   : new[] { 0, c.RackBottom + c.KwsBaseTop, -c.KwsLegD - 1 };
+                                   : new[] { 0, c.RackBottom + c.SwShelfTop, SwitchFrontZ(c) };
             return p;
         }
 
-        // KWS: the CS101-8 is wider than the rail opening, so it sits on the KWS base shelf behind the front legs.
-        // This 2U panel covers U8-U9 in front of it: a window at the switch's ports for the patch leads, and the
-        // standard vents either side, which are also the rack's air intake.
-        public static double BayWindowW(Cfg c) { return c.RailOpening - 2 * c.FlangeT - 14; }
+        // Width of the port window in SWITCH_SHELF_1U: nearly the whole rail opening.
+        public static double BayWindowW(Cfg c) { return c.RailOpening - 1.2 - 2 * c.FlangeT - 2; }
         // Honeycomb side plate, 3U: KWS's plain side plate with a hex grid. Drawn standing in the right-hand slot (YZ plane);
         // a half turn puts the same part in the left one. Three per side for 9U.
         static PartDef SideHoneyPlate(Cfg c)
@@ -647,6 +709,8 @@ namespace RackBuilder
         // Flat-topped hexagons, HexAF across the flats and HexWeb apart, centred in the box (u0, v0)-(u1, v1); only whole ones.
         public static IEnumerable<Loop> HexGrid(Cfg c, double u0, double v0, double u1, double v1)
         {
+            if (u0 > u1) { double t = u0; u0 = u1; u1 = t; }
+            if (v0 > v1) { double t = v0; v0 = v1; v1 = t; }
             double pitch = c.HexAF + c.HexWeb, r = c.HexAF / Math.Sqrt(3), du = pitch * Math.Sqrt(3) / 2;
             int nu = (int)Math.Floor((u1 - u0 - 2 * r) / du) + 1, nv = (int)Math.Floor((v1 - v0 - c.HexAF) / pitch) + 1;
             double uc = (u0 + u1) / 2 - (nu - 1) * du / 2, vc = (v0 + v1) / 2 - (nv - 1) * pitch / 2;
@@ -670,29 +734,9 @@ namespace RackBuilder
             p.CutOut(F, -1, 5, Loop.Circle(0, 0, c.M5Clear / 2));
             p.Boss(T, -6, 6, Loop.Poly(new[] { new[] { -8.0, 3.99 }, new[] { -5.0, 3.99 }, new[] { -5.0, 25 }, new[] { 11.0, 25 },
                 new[] { 11.0, 16 }, new[] { 14.0, 16 }, new[] { 14.0, 28 }, new[] { -8.0, 28 } }));
-            double z = -(c.KwsD - c.KwsLegD);
+            double z = RearRailZ(c);
             foreach (var u in c.ClipUs.Split(',').Select(t => int.Parse(t.Trim())))
                 p.Instances.Add(new[] { -c.HoleSpacing / 2, c.UBottom(u) + c.UnitHeight / 2, z, 0 });
-            return p;
-        }
-
-        // Cable bridge over the switch: a plate that lies on the switch's left end from just behind its ports to the
-        // back of the shelf, with three open hooks, and a leg down to the KWS base shelf at the back (zip-tie it through
-        // the shelf slots). The XGS leads come down the clips, run along it and drop into the ports.
-        static PartDef SwitchCableBridge(Cfg c)
-        {
-            var p = new PartDef { Name = "SWITCH_CABLE_BRIDGE", Description = "Cable bridge over the switch (XGS leads to its ports)",
-                                  Material = "PETG", Color = "#f7b600", PrintNote = "Plate down, hooks up; no supports" };
-            double shelf = c.RackBottom + c.KwsBaseTop, top = shelf + c.SwH + 0.5, t = c.BridgeT;
-            double x0 = c.BridgeX - c.BridgeW / 2, x1 = c.BridgeX + c.BridgeW / 2;
-            double zf = -c.KwsLegD - 1 - 8, zr = -(c.KwsD - c.KwsLegD) + 6;   // front end 8 mm behind the switch front; back
-            p.Boss(T, top, top + t, Loop.ChamferRect(x0, zr, x1, zf, 1));
-            p.Boss(F, zr, zr + t, Loop.Rect(x0, shelf, x1, top + 0.01));
-            p.Boss(T, shelf, shelf + t, Loop.Rect(x0, zr, x1, zr + 14));
-            p.CutOut(T, shelf - 1, shelf + t + 1, Loop.Slot((x0 + x1) / 2, zr + 9, 10, 3.5));
-            foreach (double zh in new[] { zf - 20, (zf + zr) / 2, zr + 25 })
-                p.Boss(F, zh - 6, zh + 6, Loop.Poly(new[] { new[] { x0, top + t - 0.01 }, new[] { x0 + 3, top + t - 0.01 }, new[] { x0 + 3, top + t + 13 },
-                    new[] { x1 - 3, top + t + 13 }, new[] { x1 - 3, top + t + 7 }, new[] { x1, top + t + 7 }, new[] { x1, top + t + 16 }, new[] { x0, top + t + 16 } }));
             return p;
         }
 
@@ -803,17 +847,35 @@ namespace RackBuilder
             return p;
         }
 
-        static PartDef SwitchBay(Cfg c)
+        // Bottom shelf, 1U, in place of the KWS base plate: an open front for the switch's ports, a vented floor to the rear rail
+        // with ribs under it, and rear tabs. The switch is wider than the rail opening: its front tucks in just behind the front
+        // rails, which stop it sliding out, and it overhangs the floor each side. It goes in through the side of the rack.
+        static PartDef SwitchShelf(Cfg c)
         {
-            // Its flanges start above the KWS base shelf, which reaches forward to just behind the panel.
-            var p = Panel(c, "SWITCH_BAY_2U", 2, "Switch bay front, 2U: port window and intake vents", c.KwsBaseTop + 1);
-            double y0 = c.KwsBaseTop - 1, y1 = c.KwsBaseTop + c.SwH + 2, w = BayWindowW(c) / 2;
-            p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-w, y0, w, y1, c.Chamfer));
-            double ventY = (y1 + 2 * c.UnitHeight) / 2;
-            if (2 * c.UnitHeight - c.PanelGap / 2 - y1 >= c.VentSlotD + 6)
-                p.CutOut(F, -c.PanelT - 1, 1, VentGrid(c, c.RailOpening / 2 - c.FlangeT - 6, ventY, 1).ToArray());
-            p.CutOut(F, -c.PanelT - 1, 1, VentGrid(c, c.RailOpening / 2 - c.FlangeT - 6, (c.PanelGap / 2 + y0) / 2, 1).ToArray());
-            p.At[1] = c.UBottom((int)c.SwitchBayU + 1);
+            double xy = c.SwShelfTop, fy = xy - c.SwShelfT, y0 = c.PanelGap / 2 + 0.6, fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = ShelfBack(c);
+            double w = BayWindowW(c) / 2, top = c.UnitHeight - c.PanelGap / 2;
+            // No flanges: the switch's front is where they would be. The opening has no top edge, so leads from the back of the
+            // rack can come forward over the switch, and air can get in.
+            var p = Panel(c, "SWITCH_SHELF_1U", 1, "Bottom shelf for the CS101-8, 1U: open front at the ports, floor to the rear rail", -1);
+            p.PrintNote = "Standing on its front face, floor vertical; no supports";
+            p.CutOut(F, -c.PanelT - 1, 1, Loop.Rect(-w, xy + 1, w, c.UnitHeight + 1));
+            // floor, vents, ribs, rear cross bar
+            p.Boss(T, fy, xy, Loop.Rect(-fi, -c.PanelT + 0.01, fi, back - c.ShelfRearT));
+            p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -fi + 8, -c.PanelT - 8, fi - 8, back + 12).ToArray());
+            foreach (double x in new[] { -fi + 1.5, -45, 45, fi - 1.5 })
+                p.Boss(T, y0, fy + 0.01, Loop.Rect(x - 1.5, -c.PanelT + 0.01, x + 1.5, back - c.ShelfRearT));
+            p.Boss(F, back - c.ShelfRearT, back - c.ShelfRearT + 8, Loop.Rect(-fi, y0, fi, xy + c.ShelfLipH));
+            // stop behind the switch, SwStopGap clear of it (rack z to the shelf's own z: minus PanelT)
+            double zb = SwitchFrontZ(c) - c.PanelT - c.SwD - c.SwStopGap;
+            p.Boss(T, xy - 0.01, xy + c.SwStopBackH, Loop.Rect(-c.SwStopW / 2, zb - 3, c.SwStopW / 2, zb));
+            // rear tabs, with the U's rail holes
+            double tw = c.PanelWidth / 2;
+            foreach (int sx in new[] { -1, 1 })
+            {
+                p.Boss(F, back - c.ShelfRearT, back, Loop.ChamferRect(sx * (tw - c.ShelfRearTabW - 4), y0, sx * tw, top, c.Chamfer));
+                p.CutOut(F, back - c.ShelfRearT - 1, back + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(sx * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
+            }
+            p.At[1] = c.UBottom((int)c.SwitchBayU);
             return p;
         }
     }

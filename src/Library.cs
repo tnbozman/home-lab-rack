@@ -12,7 +12,7 @@ namespace RackBuilder
     public static class Library
     {
         // layout.csv: one placement per line; a line starting with '#' is a comment.
-        //   name, file, x, y, z, rx, ry, rz, color[, mesh]
+        //   name, file, x, y, z, rx, ry, rz, color[, mesh[, zfrom, zto]]
         // name: a part name (letters, digits, _); the same name on several lines places the same file again.
         // file: relative to the library folder (--KwsDir): STEP, 3MF or STL. Rotations in degrees, applied x then y then z, about the
         // file's own origin, before the move. RackBuilder axes: x right, y up, z toward the front; the rail front
@@ -40,6 +40,7 @@ namespace RackBuilder
                     p = new PartDef { Name = f[0], Description = "KWS: " + Path.GetFileName(path), Printed = false,
                                       Material = "from KWS", ImportFile = path, MeshFile = MeshFor(path, f.Length > 9 && f[9].Length > 0 ? Path.GetFullPath(Path.Combine(c.KwsDir, f[9])) : null),
                                       Color = f.Length > 8 && f[8].Length > 0 ? f[8] : "#8a9099" };
+                    if (f.Length > 11 && f[10].Length > 0) p.KeepZ = new[] { double.Parse(f[10], inv), double.Parse(f[11], inv) };
                     if (p.MeshFile == null) Console.WriteLine("No STL beside " + Path.GetFileName(path) + ": the OpenSCAD preview leaves it out (tools/make_stl.py makes one).");
                     parts[f[0]] = p;
                     order.Add(p);

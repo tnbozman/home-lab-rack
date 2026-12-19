@@ -27,6 +27,11 @@ namespace RackBuilder
                     p.Name, s[2], s[1], s[0], bed[2], bed[1], bed[0]));
             }
 
+            // An operation with no loops is a mistake in Parts.cs: OpenSCAD ignores it, SOLIDWORKS discards the empty sketch.
+            foreach (var p in parts)
+                for (int i = 0; i < p.Ops.Count; i++)
+                    need(p.Ops[i].Loops.Count > 0, p.Name + " op " + (i + 1) + " has nothing to " + (p.Ops[i].Cut ? "cut" : "extrude") + ".");
+
             // Rack geometry.
             need(c.HoleSpacing < c.PanelWidth && c.RailOpening < c.HoleSpacing, "Rack sizes are inconsistent: need opening < hole spacing < panel width.");
             need(c.RackHoleSlot >= 0 && c.RackHoleSlot < 8, "RackHoleSlot should be 0-8 mm.");
@@ -56,7 +61,7 @@ namespace RackBuilder
             };
             take(c.XgsU, 2, "XGS 88w"); take(c.SdrU, 1, "SDR sled"); take(c.PiU, 2, c.OwnFrame < 1 && c.PiCluster >= 1 ? "Pi cluster" : "Pi blades"); if (c.BlankU >= 1) take(c.BlankU, 1, "blank");
             if (c.FanU >= 1) take(c.FanU, 1, "intake panel");
-            if (c.OwnFrame < 1 && c.SwitchBayU >= 1) take(c.SwitchBayU, 2, "switch bay");
+            if (c.OwnFrame < 1 && c.SwitchBayU >= 1) take(c.SwitchBayU, 1, "switch shelf");
             need(c.XgsW <= c.RailOpening - 2 * c.FlangeT - 2, string.Format(
                 "XGS 88w ({0:F0} mm) doesn't fit between the panel flanges ({1:F1} mm).", c.XgsW, c.RailOpening - 2 * c.FlangeT));
             need(c.XgsH <= 2 * c.UnitHeight - 2, "XGS 88w is taller than 2U.");
@@ -94,11 +99,14 @@ namespace RackBuilder
                 double span = c.KwsD - c.KwsLegD;
                 need(span >= c.XgsD + c.PanelT, string.Format(
                     "The KWS rear legs are {0:F0} mm behind the rail front; the XGS 88w needs {1:F0}. Check --KwsD.", span, c.XgsD + c.PanelT));
-                // The CS101-8 on the KWS base, behind the front legs: it must fit between the side connectors,
+                // The CS101-8 on SWITCH_SHELF_1U, behind the front legs: it must fit between the side connectors,
                 // stay under U7, and its ports must show through the bay window.
                 need(c.SwW / 2 + 1 <= Parts.KwsHalfW(c) - 15.1, "The CS101-8 doesn't fit between the KWS side connectors.");
-                need(c.KwsBaseTop + c.SwH + 2 <= 2 * c.UnitHeight - c.PanelGap, "The CS101-8 on the KWS base is taller than the 2U switch bay.");
-                need(c.SwitchBayU + 1 == c.RackU || c.SwitchBayU < 1, "The switch bay has to be the bottom two U, on the KWS base.");
+                need(c.SwShelfTop + c.SwH + 7 <= c.UnitHeight, "Under 7 mm above the CS101-8 for the leads from the back. Lower --SwShelfTop.");
+                need(c.SwGap >= 1 && c.SwStopGap >= 0.5, "The switch needs clearance: --SwGap at least 1, --SwStopGap at least 0.5.");
+                need(c.SwW / 2 + 2 <= c.RailOpening / 2 + c.KwsRailW, "The CS101-8 doesn't fit between the front legs behind the rails.");
+                need(c.SwShelfTop - c.SwShelfT >= 4, "Under 3 mm of rib below the switch shelf's floor. Raise --SwShelfTop.");
+                need(c.SwitchBayU == c.RackU || c.SwitchBayU < 1, "The switch shelf has to be the bottom U: it replaces the KWS base.");
                 need(Parts.BayWindowW(c) >= 160, "The switch bay window is too narrow for the ports.");
                 need(c.HoleSpacing / 2 - 3.2 >= c.RailOpening / 2 + 2 && c.HoleSpacing / 2 + 3.2 <= Parts.KwsHalfW(c) - 2, "The insert holes don't fit in the KWS legs. Check --KwsLegW.");
             }

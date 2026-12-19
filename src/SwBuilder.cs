@@ -9,8 +9,6 @@
 // coordinates through the sketch's ModelToSketchTransform, and every extrude or cut runs between two
 // offsets along the plane normal. SOLIDWORKS's direction and offset-flip flags depend on the plane, so each
 // feature is checked against the range it should occupy and redone the other way if it landed wrong.
-//
-// Not compiled or run here (no SOLIDWORKS): the Preview build compiles and runs everything else.
 #if !NO_SW
 using System;
 using System.Collections.Generic;
@@ -42,7 +40,8 @@ namespace RackBuilder
             try
             {
                 var paths = new Dictionary<string, string>();
-                foreach (var p in parts) paths[p.Name] = p.ImportFile != null ? ImportPart(app, p, dir) : MakePart(app, p, dir);
+                foreach (var p in parts) paths[p.Name] = p.ImportFile != null ? ImportPart(app, p, dir, cfg.KwsDrop) : MakePart(app, p, dir);
+                if (cfg.Only.Length > 0) { built = true; Console.WriteLine("Done: --Only builds parts, not the assembly or the print list."); return 0; }
                 MakeAssembly(app, parts, paths, Path.Combine(dir, "SophosRack.SLDASM"));
                 WritePrintList(parts, Path.Combine(dir, "PrintList.csv"));
                 built = true;
@@ -114,7 +113,7 @@ namespace RackBuilder
 
         // ------------------------------------------------------------ library parts (KWS)
         // Opens a STEP, or an STL as a graphics body in mm, and saves it next to the generated parts.
-        static string ImportPart(SldWorks app, PartDef d, string dir)
+        static string ImportPart(SldWorks app, PartDef d, string dir, string drop)
         {
             Console.WriteLine(d.Name + ": importing " + d.ImportFile);
             app.SetUserPreferenceIntegerValue((int)swUserPreferenceIntegerValue_e.swImportStlVrmlModelType,
@@ -127,10 +126,26 @@ namespace RackBuilder
             Directory.CreateDirectory(sub);
             // A STEP assembly (such as KWS's full-rack file) comes in as an assembly: keep it as a subassembly.
             bool asm = m.GetType() == (int)swDocumentTypes_e.swDocASSEMBLY;
+            if (!asm && drop.Length > 0) DropBodies(m, b => b.Name.StartsWith(drop, StringComparison.OrdinalIgnoreCase));
+            if (!asm && d.KeepZ != null)
+                DropBodies(m, b => { var q = (double[])b.GetBodyBox(); return q[2] / MM < d.KeepZ[0] - 0.1 || q[5] / MM > d.KeepZ[1] + 0.1; });
             string path = Path.Combine(sub, d.Name + (asm ? ".SLDASM" : ".SLDPRT"));
             SaveDoc(m, path);
             app.CloseDoc(m.GetTitle());
             return path;
+        }
+
+        // Delete imported bodies we don't want: the KWS base plate that our shelf replaces (--KwsDrop), or those outside KeepZ.
+        static void DropBodies(ModelDoc2 m, Func<Body2, bool> unwanted)
+        {
+            Func<List<Body2>> named = () => ((object[])((PartDoc)m).GetBodies2((int)swBodyType_e.swSolidBody, false) ?? new object[0]).Cast<Body2>()
+                .Where(unwanted).ToList();
+            var hit = named();
+            if (hit.Count == 0) return;
+            m.ClearSelection2(true);
+            Console.WriteLine("  leaving out " + string.Join(", ", hit.Select(b => b.Name)));
+            foreach (var b in hit) b.Select2(true, null);
+            if (m.FeatureManager.InsertDeleteBody2(false) == null || named().Count > 0) throw new Exception("Could not delete the unwanted bodies.");
         }
 
         // ------------------------------------------------------------ parts
@@ -145,24 +160,36 @@ namespace RackBuilder
             m.SketchManager.DisplayWhenAdded = false;
             var view = m.ActiveView as ModelView;
             if (view != null) view.EnableGraphicsUpdate = false;
-            var mu = (MathUtility)app.GetMathUtility();
-
             for (int i = 0; i < d.Ops.Count; i++)
             {
                 Op op = d.Ops[i];
                 Console.WriteLine(string.Format("  op {0}/{1}: {2} on {3}, {4:0.##} to {5:0.##}", i + 1, d.Ops.Count,
                     op.Cut ? "cut" : "extrude", op.Plane, op.From, op.To));
+                var sw = System.Diagnostics.Stopwatch.StartNew();
                 string sk = OpenSketch(m, op.Plane);
-                var toSketch = (MathTransform)((Sketch)m.SketchManager.ActiveSketch).ModelToSketchTransform;
-                foreach (Loop l in op.Loops) DrawLoop(m, mu, toSketch, op.Plane, l);
+                // Read the transform once and apply it here: a COM call per point is slow.
+                var toSketch = (double[])((MathTransform)((Sketch)m.SketchManager.ActiveSketch).ModelToSketchTransform).ArrayData;
+                foreach (Loop l in op.Loops) DrawLoop(m, toSketch, op.Plane, l);
+                double drawn = sw.Elapsed.TotalSeconds;
                 m.SketchManager.InsertSketch(true);   // close
+                double closed = sw.Elapsed.TotalSeconds;
                 MakeFeature(m, d.Name, op, sk);
+                if (sw.Elapsed.TotalSeconds > 2)
+                    Console.WriteLine(string.Format("    {0:F1} s: sketch {1:F1}, close {2:F1}, feature {3:F1}", sw.Elapsed.TotalSeconds,
+                        drawn, closed - drawn, sw.Elapsed.TotalSeconds - closed));
             }
             if (view != null) view.EnableGraphicsUpdate = true;
 
             var bodies = (object[])((PartDoc)m).GetBodies2((int)swBodyType_e.swSolidBody, true);
             if (bodies == null || bodies.Length != 1)
                 Console.WriteLine("  WARNING: " + d.Name + " has " + (bodies == null ? 0 : bodies.Length) + " bodies, expected 1");
+
+            // A feature that went wrong without an error shows up as the wrong volume.
+            double got = ((MassProperty)m.Extension.CreateMassProperty()).Volume * 1e9, tol;
+            double want = d.Volume(out tol);
+            if (Math.Abs(got - want) > tol)
+                throw new Exception(string.Format("{0} is {1:F1} cm3 in SOLIDWORKS, but its operations make {2:F1} cm3 (+/- {3:F1}).", d.Name, got / 1000, want / 1000, tol / 1000));
+            Console.WriteLine(string.Format("  volume {0:F1} cm3, expected {1:F1} +/- {2:F1}", got / 1000, want / 1000, tol / 1000));
 
             var cpm = m.Extension.CustomPropertyManager[""];
             foreach (var kv in new Dictionary<string, string> {
@@ -199,23 +226,24 @@ namespace RackBuilder
         }
 
         // Model point (u, v on plane p) to sketch coordinates, in metres.
-        static double[] ToSketch(MathUtility mu, MathTransform xf, SketchPlane p, double u, double v)
+        // xf is a MathTransform's ArrayData: 9 rotation terms (rows, for row vectors), 3 translation, scale.
+        static double[] ToSketch(double[] xf, SketchPlane p, double u, double v)
         {
             double[] w = Op.ToModel(p, u, v, 0);
-            var pt = (MathPoint)mu.CreatePoint(new[] { w[0] * MM, w[1] * MM, w[2] * MM });
-            return (double[])((MathPoint)pt.MultiplyTransform(xf)).ArrayData;
+            return Enumerable.Range(0, 3).Select(j =>
+                (w[0] * xf[j] + w[1] * xf[3 + j] + w[2] * xf[6 + j]) * MM * xf[12] + xf[9 + j]).ToArray();
         }
 
-        static void DrawLoop(ModelDoc2 m, MathUtility mu, MathTransform xf, SketchPlane p, Loop l)
+        static void DrawLoop(ModelDoc2 m, double[] xf, SketchPlane p, Loop l)
         {
             var sm = m.SketchManager;
             if (l.IsCircle)
             {
-                double[] c = ToSketch(mu, xf, p, l.C[0], l.C[1]);
+                double[] c = ToSketch(xf, p, l.C[0], l.C[1]);
                 if (sm.CreateCircleByRadius(c[0], c[1], 0, l.R * MM) == null) throw new Exception("Circle failed");
                 return;
             }
-            var s = l.Pts.Select(q => ToSketch(mu, xf, p, q[0], q[1])).ToList();
+            var s = l.Pts.Select(q => ToSketch(xf, p, q[0], q[1])).ToList();
             for (int i = 0; i < s.Count; i++)
             {
                 double[] a = s[i], b = s[(i + 1) % s.Count];
@@ -237,7 +265,8 @@ namespace RackBuilder
                 {
                     m.ClearSelection2(true);
                     if (!m.Extension.SelectByID2(sketch, "SKETCH", 0, 0, 0, false, 0, null, 0))
-                        throw new Exception("Could not select " + sketch + " in " + part);
+                        throw new Exception("Could not select " + sketch + " in " + part + " (flip " + flip + ", rev " + rev + "). Tree: " + TreeTail(m));
+                    int before = m.GetFeatureCount();
                     Feature f = op.Cut
                         ? m.FeatureManager.FeatureCut4(true, false, rev, (int)swEndConditions_e.swEndCondBlind, 0, depth, 0,
                             false, false, false, false, 0, 0, false, false, false, false, false, true, true, true, true, false,
@@ -249,23 +278,40 @@ namespace RackBuilder
                     if (InRange(f, axis, op.From, op.To)) return;
                     Console.WriteLine("    landed outside " + op.From + ".." + op.To + ", trying the other way");
                     m.EditUndo2(1);
+                    if (m.GetFeatureCount() != before) throw new Exception("Undo left a stray feature in " + part + ". Tree: " + TreeTail(m));
                 }
             throw new Exception(string.Format("{0} failed in {1} ({2} plane, {3} to {4} mm).",
                 op.Cut ? "Cut" : "Extrude", part, op.Plane, op.From, op.To));
         }
 
+        // The last few features, for error messages.
+        static string TreeTail(ModelDoc2 m)
+        {
+            var names = new List<string>();
+            for (var f = (Feature)m.FirstFeature(); f != null; f = (Feature)f.GetNextFeature()) names.Add(f.Name + " [" + f.GetTypeName2() + "]");
+            return string.Join(", ", names.Skip(Math.Max(0, names.Count - 6)));
+        }
+
+        // SOLIDWORKS merges a new side face with any coplanar neighbour, so a side face's box can be longer than the
+        // feature. The end caps (planar, normal along the axis) keep their position when merged, so they must lie in
+        // the range. Every side face must also overlap it: a cut that went the wrong way can end exactly on the boundary.
         static bool InRange(Feature f, int axis, double from, double to)
         {
             var faces = (object[])f.GetFaces();
             if (faces == null || faces.Length == 0) return false;
-            double lo = double.MaxValue, hi = double.MinValue;
+            bool overlap = true;
             foreach (Face2 face in faces)
             {
                 var b = (double[])face.GetBox();
-                lo = Math.Min(lo, b[axis] / MM);
-                hi = Math.Max(hi, b[axis + 3] / MM);
+                double lo = b[axis] / MM, hi = b[axis + 3] / MM;
+                var n = ((Surface)face.GetSurface()).IsPlane() ? (double[])face.Normal : null;
+                if (n != null && Math.Abs(n[axis]) > 0.999)
+                {
+                    if (lo < from - 0.05 || hi > to + 0.05) return false;
+                }
+                else if (Math.Min(hi, to) - Math.Max(lo, from) < 0.005) overlap = false;
             }
-            return lo >= from - 0.05 && hi <= to + 0.05;
+            return overlap;
         }
 
         static void ExportStl(SldWorks app, ModelDoc2 m, string path)
@@ -301,6 +347,10 @@ namespace RackBuilder
         // ------------------------------------------------------------ assembly
         static void MakeAssembly(SldWorks app, List<PartDef> parts, Dictionary<string, string> paths, string path)
         {
+            // Load the parts without windows: each open window costs SOLIDWORKS over 1 GB, whatever is in it.
+            var partTypes = new[] { (int)swDocumentTypes_e.swDocPART, (int)swDocumentTypes_e.swDocASSEMBLY };
+            foreach (int t in partTypes) app.DocumentVisible(false, t);
+            try {
             foreach (var d in parts)
             {
                 int err = 0, warn = 0;
@@ -308,6 +358,7 @@ namespace RackBuilder
                 if (app.OpenDoc6(paths[d.Name], (int)type, (int)swOpenDocOptions_e.swOpenDocOptions_Silent, "", ref err, ref warn) == null)
                     throw new Exception("Could not open " + paths[d.Name] + " (error " + err + ")");
             }
+            } finally { foreach (int t in partTypes) app.DocumentVisible(true, t); }
             Console.WriteLine("Building assembly");
             string tpl = app.GetUserPreferenceStringValue((int)swUserPreferenceStringValue_e.swDefaultTemplateAssembly);
             var am = (ModelDoc2)app.NewDocument(tpl, 0, 0, 0);

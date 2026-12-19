@@ -45,6 +45,15 @@ namespace RackBuilder
             return Poly(pts);
         }
 
+        public bool Contains(double u, double v)
+        {
+            if (IsCircle) return (u - C[0]) * (u - C[0]) + (v - C[1]) * (v - C[1]) <= R * R;
+            bool inside = false;
+            for (int i = 0, j = Pts.Count - 1; i < Pts.Count; j = i++)
+                if (Pts[i][1] > v != Pts[j][1] > v && u < (Pts[j][0] - Pts[i][0]) * (v - Pts[i][1]) / (Pts[j][1] - Pts[i][1]) + Pts[i][0]) inside = !inside;
+            return inside;
+        }
+
         public double MinU { get { return IsCircle ? C[0] - R : Pts.Min(p => p[0]); } }
         public double MaxU { get { return IsCircle ? C[0] + R : Pts.Max(p => p[0]); } }
         public double MinV { get { return IsCircle ? C[1] - R : Pts.Min(p => p[1]); } }
@@ -68,6 +77,15 @@ namespace RackBuilder
                 case SketchPlane.Top: return new[] { u, n, v };
                 default: return new[] { n, v, u };
             }
+        }
+
+        public bool Contains(double x, double y, double z)
+        {
+            double u = Plane == SketchPlane.Right ? z : x, v = Plane == SketchPlane.Top ? z : y;
+            double n = Plane == SketchPlane.Front ? z : Plane == SketchPlane.Top ? y : x;
+            if (n < From || n > To) return false;
+            if (Cut) return Loops.Any(l => l.Contains(u, v));
+            return Loops[0].Contains(u, v) && !Loops.Skip(1).Any(l => l.Contains(u, v));
         }
 
         // Model bounding box of this operation: { xmin, ymin, zmin, xmax, ymax, zmax }.
@@ -97,6 +115,7 @@ namespace RackBuilder
         }
         public string Color = "#f7b600";
         public string ImportFile;              // a library part (KWS): drawn from this file (STEP or STL), no Ops
+        public double[] KeepZ;                 // keep only the file's bodies that lie between these heights (file z, mm); null = all
         public string MeshFile;                // its STL, for sizes and OpenSCAD; null if there is none
 
         // A placement is { x, y, z, turn } or { x, y, z, turn, rx, ry, rz } (degrees, library parts).
@@ -112,6 +131,30 @@ namespace RackBuilder
             if (ImportFile != null) return MeshFile != null ? Library.StlBox(MeshFile) : new double[6];
             var bs = Ops.Where(o => !o.Cut).Select(o => o.Box()).ToList();
             return new[] { bs.Min(b => b[0]), bs.Min(b => b[1]), bs.Min(b => b[2]), bs.Max(b => b[3]), bs.Max(b => b[4]), bs.Max(b => b[5]) };
+        }
+        // Volume in mm3 from the operations alone, by sampling a million points (always the same ones), to check the part
+        // SOLIDWORKS made. tol: 4 standard errors plus 0.5 %. It sees a missing vent grid, not a missing screw hole.
+        public double Volume(out double tol)
+        {
+            var b = Box();
+            var boxes = Ops.Select(o => o.Box()).ToArray();
+            var rnd = new Random(1);
+            const int N = 1000000;
+            int hit = 0;
+            for (int i = 0; i < N; i++)
+            {
+                double x = b[0] + rnd.NextDouble() * (b[3] - b[0]), y = b[1] + rnd.NextDouble() * (b[4] - b[1]), z = b[2] + rnd.NextDouble() * (b[5] - b[2]);
+                for (int k = Ops.Count - 1; k >= 0; k--)   // the last operation that covers the point decides
+                {
+                    var q = boxes[k];
+                    if (x < q[0] || x > q[3] || y < q[1] || y > q[4] || z < q[2] || z > q[5] || !Ops[k].Contains(x, y, z)) continue;
+                    if (!Ops[k].Cut) hit++;
+                    break;
+                }
+            }
+            double box = (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]), f = hit / (double)N;
+            tol = 4 * box * Math.Sqrt(f * (1 - f) / N) + 0.005 * box * f;
+            return box * f;
         }
         public double[] Size() { var b = Box(); return new[] { b[3] - b[0], b[4] - b[1], b[5] - b[2] }; }
     }

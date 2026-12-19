@@ -21,7 +21,7 @@ namespace RackBuilder
         public double RackHoleSlot = 2;        // holes are slotted sideways by this much for print/rail tolerance
         public double FlangeT = 3;             // stiffening flanges behind a panel, just inside the rail opening
         public double FlangeDepth = 14;        // how far the flanges reach back from the panel
-        public double RackU = 9;               // rails height in U, in whole modules
+        public double RackU = 6;               // rails height in U, in whole modules
 
         // ---- Design language: one chamfer size on every outside corner, one vent slot everywhere, on one grid.
         public double Chamfer = 1.5;
@@ -110,7 +110,7 @@ namespace RackBuilder
         // ---- Pi blades: 2U frame with card guides, Pis on vertical sleds that slide in from the front,
         // Ethernet and USB to the front (the hot-swap idea from the MyElectronics rack and mthorley's 2U rack).
         // PiCluster = 1 (KWS mode): use the KWS snap-in 8-bay Pi cluster from kws/layout.csv instead of these blades.
-        // Its layout rows put it at U5-U6; move them (y) too if you change PiU.
+        // Its layout rows put it at U4-U5; move them (y) too if you change PiU.
         public double PiCluster = 1;
         public double PiCount = 4;
         public double PiPitch = 30;            // sled spacing; Pi 5 + active cooler + USB stack needs about 28
@@ -124,11 +124,11 @@ namespace RackBuilder
 
         // ---- Rack layout: U positions, counted from the top (U1)
         public double XgsU = 1;                // 2U: U1-U2
-        public double SdrU = 4;
-        public double PiU = 5;                 // 2U: U5-U6
+        public double SdrU = 3;
+        public double PiU = 4;                 // 2U: U4-U5
         public double BlankU = 0;              // spare U for a solid blank; 0 = none (U7 is the PDU on KWS)
         public double FanU = 0;                // 1U intake panel; 0 = none (on KWS the switch bay takes in air)
-        public double SwitchBayU = 8;          // KWS: 2U, U8-U9, the CS101-8 on the KWS base behind a vented panel
+        public double SwitchBayU = 6;          // KWS: the CS101-8 on SWITCH_SHELF_1U, the bottom U
 
         public bool Preview, Scad;
 
@@ -142,10 +142,9 @@ namespace RackBuilder
         // legs' side faces, held by KWS side clips). SideHoneyX is the plate's inner face from the rack centre.
         public double SideHoney = 1, SidePlateD = 199, SidePlateH = 131, SidePlateT = 3, SideHoneyX = 136.45;
         public double HexAF = 14, HexWeb = 2.5, HexBorder = 10, HexBorderV = 7;   // hex across flats, web, solid edges
-        // XGS cables (up to 4: LAN1 to switch port 1 ...): from the XGS's back down the left rear leg in CABLE_CLIPs, then
-        // forward over the switch in SWITCH_CABLE_BRIDGE to its front ports. ClipUs: the U of each clip (middle hole).
-        public string ClipUs = "3,4,7";
-        public double BridgeW = 24, BridgeT = 3, BridgeX = -106;   // bridge width, plate, centre x (over the switch's left end)
+        // XGS leads: from its back down beside the gear, then forward over the switch to its front ports. ClipUs: the U of each
+        // CABLE_CLIP on the left rear rail (middle hole), comma-separated.
+        public string ClipUs = "3";
         // Laptops: 2 = LAPTOP DOCK under the rack (default): two side walls with ledges make two flat slots, laptops
         // closed, long side front to back (ends stick out ~42 mm front and back), and two beams on top carry the KWS feet.
         // 1 = upright pods beside the rack instead. FOOT_CLAMPs bolt the feet down either way.
@@ -155,11 +154,19 @@ namespace RackBuilder
         public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 13.5" (check)
         public double KwsW = 288;              // KWS frame outside width
         public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
+        public double KwsRailT = 8, KwsRailW = 16;   // the legs are L-shaped: the rail with the screw holes is this thick, and this wide from the opening
         public double KwsD = 260;               // front of the front legs to the back of the rear legs
         public double KwsRing = 34;             // how far the legs' end connectors run past the rack units
-        public double KwsBaseTop = 9;           // top of the heavy-duty base plate above the lowest U's bottom (its corner posts reach 30)
+        public double KwsTopGap = 4.5;          // top plate's underside above the highest U
+        public double KwsHandleUp = 62.4;       // top of the handles above the highest U
+        public double FanShroudH = 25, Fan120T = 25;   // stand-in only: shroud above the plate's underside (estimate), fan thickness
+        // SWITCH_SHELF_1U replaces the KWS base plate: floor top above the lowest U's bottom, ribs under it, a stop behind the switch.
+        public double SwShelfTop = 9, SwShelfT = 3, SwGap = 2;   // SwGap: switch front behind the front rails' inner face
+        public double SwStopGap = 1, SwStopBackH = 8, SwStopW = 160;
+        public string KwsDrop = "Bottom - Heavy Duty Shelf";   // bodies to delete from imported KWS files, by start of name: base plate and stoppers
         public string KwsDir = "kws/files";     // your downloaded KWS STLs; never committed
         public string KwsLayout = "kws/layout.csv";
+        public string Only = "";                // SOLIDWORKS: build just these parts (comma-separated names), no assembly
 
         static readonly Dictionary<string, string> Alias = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             { { "u", "RackU" }, { "depth", "FrameDepth" } };
