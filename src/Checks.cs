@@ -150,6 +150,7 @@ namespace RackBuilder
                 need(span >= c.XgsD + c.PanelT, string.Format(
                     "The KWS rear legs are {0:F0} mm behind the rail front; the XGS 88w needs {1:F0}. Check --KwsD.", span, c.XgsD + c.PanelT));
                 need(c.XgsAntennaX + c.XgsAntennaD / 2 + 3 <= c.XgsW / 2 - 4 && c.XgsAntennaY - c.XgsAntennaD / 2 >= 4, "The XGS antennas don't fit through the window in its shelf.");
+                need(c.XgsPortsFront < 1 || c.XgsNotchTop - (c.ShelfFloorY + c.ShelfFloorT + c.XgsH) >= (Parts.HasPsu(c) ? 6 : 1), "Under 6 mm over the XGS for its 12 V lead. Raise --XgsNotchTop.");
                 if (Parts.HasPsu(c))
                 {
                     need(c.PsuD <= Parts.PsuZ1(c) - Parts.PsuZ0(c), string.Format("The XGS's power supply is {0:F0} mm deep; there is {1:F0} mm behind the XGS.", c.PsuD, Parts.PsuZ1(c) - Parts.PsuZ0(c)));

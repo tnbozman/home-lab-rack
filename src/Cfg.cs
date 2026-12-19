@@ -70,8 +70,12 @@ namespace RackBuilder
         public double XgsAntennaX = 67;        // connector centre from the XGS centre line, each side
         public double XgsAntennaY = 35;        // connector centre above the XGS bottom
         public double XgsAntennaL = 168, XgsAntennaD = 13, XgsAntennaUp = 1;   // scaled from the drawing in Sophos's manual
-        // A notch above the window lets the XGS's 12 V lead, which comes forward over it, out to its socket.
-        public double XgsDcX = -37.6, XgsDcW = 16, XgsDcTop = 62;
+        // Top of the panel's two antenna openings, above the shelf's U. The XGS's 12 V lead, which comes forward over the XGS, goes out
+        // through the left one: it needs room for the lead between the XGS's top and this. XgsDcX is the 12 V socket.
+        public double XgsDcX = -37.6, XgsNotchTop = 56;
+        // Names engraved on the XGS and switch panels. Empty = none.
+        public string XgsLabel = "Sophos XGS 88(w)", SwLabel = "CS101-8";
+        public double XgsLabelH = 8, SwLabelH = 4;
         // XGS_PSU_TRAY carries the shelf's floor on to the back of the frame, for the XGS's power supply. It takes the place of the shelf's
         // two REAR_SPACERs, on the same screws. Straps go through slots behind the XGS's stop and in front of the tray's lip. 0 = no tray.
         // The supply's own size (40 W, 12 V) isn't in Sophos's manual: PsuW, PsuD and PsuH are an estimate, so measure yours.

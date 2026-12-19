@@ -848,12 +848,11 @@ namespace RackBuilder
             p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-c.XgsW / 2 + 4, xy + 4, c.XgsW / 2 - 4, xy + c.XgsH - 4, c.Chamfer));
             if (c.XgsPortsFront >= 1)
             {
-                // notches up from the window: for the antenna hinges, and for the 12 V lead coming forward over the XGS
+                // openings up from the window for the antenna hinges; the 12 V lead, coming forward over the XGS, goes through the left one
                 double wt = xy + c.XgsH - 4 - 0.01;
                 p.CutOut(F, -c.PanelT - 1, 1,
-                    Loop.Rect(-c.XgsAntennaX - c.XgsAntennaD / 2 - 3, wt, -c.XgsAntennaX + c.XgsAntennaD / 2 + 3, xy + c.XgsAntennaY + c.XgsAntennaD / 2 + 5),
-                    Loop.Rect(c.XgsAntennaX - c.XgsAntennaD / 2 - 3, wt, c.XgsAntennaX + c.XgsAntennaD / 2 + 3, xy + c.XgsAntennaY + c.XgsAntennaD / 2 + 5),
-                    Loop.Rect(c.XgsDcX - c.XgsDcW / 2, wt, c.XgsDcX + c.XgsDcW / 2, c.XgsDcTop));
+                    Loop.Rect(-c.XgsAntennaX - c.XgsAntennaD / 2 - 3, wt, -c.XgsAntennaX + c.XgsAntennaD / 2 + 3, c.XgsNotchTop),
+                    Loop.Rect(c.XgsAntennaX - c.XgsAntennaD / 2 - 3, wt, c.XgsAntennaX + c.XgsAntennaD / 2 + 3, c.XgsNotchTop));
             }
             // floor, side lips, rear cross bar
             p.Boss(T, fy, xy, Loop.Rect(-fi, -c.PanelT + 0.01, fi, back - c.ShelfRearT));
@@ -880,8 +879,15 @@ namespace RackBuilder
                 p.Boss(F, back - c.ShelfRearT, back, Loop.ChamferRect(sx * (tw - c.ShelfRearTabW - 4), fy, sx * tw, c.UnitHeight - c.PanelGap / 2, c.Chamfer));
                 p.CutOut(F, back - c.ShelfRearT - 1, back + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(sx * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
             }
+            // its name, in the middle of the plain top half
+            PanelName(c, p, c.XgsLabel, (c.XgsNotchTop + 2 * c.UnitHeight) / 2, c.XgsLabelH);
             p.At[1] = c.UBottom((int)c.XgsU + 1);
             return p;
+        }
+        static void PanelName(Cfg c, PartDef p, string name, double y, double h)
+        {
+            if (name.Trim().Length > 0)
+                p.Ops.Add(new Op { Cut = true, Plane = F, From = -c.LabelDepth, To = 1, Labels = { Label.At(name.Trim(), 0, y - h / 2, h, 0) } });
         }
 
         // The two XGS antennas, origin at the connector on the XGS's port side: the RP-SMA
@@ -1129,7 +1135,7 @@ namespace RackBuilder
 
         // Bottom shelf, 1U, in place of the KWS base plate: a window for the switch's ports, a vented floor to the rear rail
         // with ribs under it, and rear tabs. The switch is wider than the rail opening: its front tucks in just behind the front
-        // rails, which stop it sliding out, and it overhangs the floor each side. It goes in through the side of the rack.
+        // rails, which stop it sliding out, and it overhangs the floor each side. It goes in from above, before the frame's top.
         static PartDef SwitchShelf(Cfg c)
         {
             double xy = c.SwShelfTop, fy = xy - c.SwShelfT, y0 = c.PanelGap / 2 + 0.6, fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = ShelfBack(c);
@@ -1154,6 +1160,7 @@ namespace RackBuilder
                 p.Boss(F, back - c.ShelfRearT, back, Loop.ChamferRect(sx * (tw - c.ShelfRearTabW - 4), y0, sx * tw, top, c.Chamfer));
                 p.CutOut(F, back - c.ShelfRearT - 1, back + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(sx * c.HoleSpacing / 2, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
             }
+            PanelName(c, p, c.SwLabel, (xy + c.SwH - 1 + top) / 2, c.SwLabelH);   // in the bar over the window
             p.At[1] = c.UBottom((int)c.SwitchBayU);
             return p;
         }

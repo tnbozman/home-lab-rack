@@ -70,10 +70,12 @@ namespace RackBuilder
         static double Advance(char c)
         {
             if (char.IsDigit(c)) return 0.556;
+            if (char.IsLower(c)) return "ijl".IndexOf(c) >= 0 ? 0.278 : "ft".IndexOf(c) >= 0 ? 0.333 : c == 'r' ? 0.389 : c == 'm' ? 0.889 : c == 'w' ? 0.778
+                                      : "aceksvxyz".IndexOf(c) >= 0 ? 0.556 : 0.611;
             switch (c)
             {
                 case ' ': case 'I': return 0.278;
-                case '-': return 0.333;
+                case '-': case '(': case ')': return 0.333;
                 case '<': case '>': return 0.584;
                 case 'E': case 'P': case 'S': case 'V': case 'X': case 'Y': return 0.667;
                 case 'F': case 'L': case 'T': case 'Z': return 0.611;
@@ -85,7 +87,7 @@ namespace RackBuilder
         // where: -1 = (u, v) is the left end, 0 = the middle, 1 = the right end
         public static Label At(string s, double u, double v, double h, int where)
         {
-            var l = new Label { S = s.ToUpperInvariant(), V = v, H = h };
+            var l = new Label { S = s, V = v, H = h };
             l.U = u - (where + 1) / 2.0 * l.W;
             return l;
         }
