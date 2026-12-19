@@ -32,7 +32,9 @@ namespace RackBuilder
         static string Solid(Op o)
         {
             string two;
-            if (o.Cut || o.Loops.Count == 1) two = "union() { " + string.Join(" ", o.Loops.Select(Shape2D)) + " }";
+            if (o.Labels.Count > 0)
+                two = "union() { " + string.Join(" ", o.Labels.Select(l => "translate([" + N(l.U) + "," + N(l.V) + "]) text(\"" + l.S + "\", size=" + N(l.H) + ", font=\"Arial:style=Bold\");")) + " }";
+            else if (o.Cut || o.Loops.Count == 1) two = "union() { " + string.Join(" ", o.Loops.Select(Shape2D)) + " }";
             else two = "difference() { " + Shape2D(o.Loops[0]) + " " + string.Join(" ", o.Loops.Skip(1).Select(Shape2D)) + " }";
             return "multmatrix(" + Matrix(o.Plane) + ") translate([0,0," + N(o.From) + "]) linear_extrude(height=" + N(o.To - o.From) + ") " + two;
         }

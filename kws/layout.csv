@@ -30,6 +30,10 @@ KWS_TOP_FAN_120, accessories/top-fan-plate-120mm.stl, -128, 305.8, -2, -90, 0, 0
 # Bay mix: grill blanks in bays 1-4, four Pi 5 with handles in 5-8 (left to right). No 40 mm fan (too loud for this
 # rack): the 120 mm top fan pulls air in through the grills. For the fan, swap two grills for mount-40mm-fan.3mf at x 0
 # and handle-double width.3mf at x 0.
+# Spare: PI_KEYSTONE_2 is KWS's empty snap-in with two keystone ports that RackBuilder cuts into it (SOLIDWORKS only).
+# It brings two Ethernet leads to the front, for example with --SdrPortsFront 0. To use it in bay 4, remove the # on its
+# line, put one on the PI_GRILL line at x 26.48, and print out/PI_KEYSTONE_2.STL.
+# PI_KEYSTONE_2, pi-cluster/Remixes/mount-template-for-remixes.step, 0, -187.65, 0, -90, 0, 0, #3d4752
 # The back-panel grill pieces are modelled flat, not in place, so they are left out here.
 PI_FRONT_PANEL, pi-cluster/Cluster snap-in system parts/front-panel-expandable.3mf, 0, -187.65, 0, -90, 0, 0, #5f6b75
 PI_BACK_PANEL, pi-cluster/Cluster snap-in system parts/back-panel.3mf, 0, -187.65, 0, -90, 0, 0, #5f6b75

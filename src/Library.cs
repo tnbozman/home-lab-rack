@@ -41,7 +41,8 @@ namespace RackBuilder
                                       Material = "from KWS", ImportFile = path, MeshFile = MeshFor(path, f.Length > 9 && f[9].Length > 0 ? Path.GetFullPath(Path.Combine(c.KwsDir, f[9])) : null),
                                       Color = f.Length > 8 && f[8].Length > 0 ? f[8] : "#8a9099" };
                     if (f.Length > 11 && f[10].Length > 0) p.KeepZ = new[] { double.Parse(f[10], inv), double.Parse(f[11], inv) };
-                    if (p.MeshFile == null) Console.WriteLine("No STL beside " + Path.GetFileName(path) + ": the OpenSCAD preview leaves it out (tools/make_stl.py makes one).");
+                    if (p.MeshFile == null && p.Name != "PI_KEYSTONE_2") Console.WriteLine("No STL beside " + Path.GetFileName(path) + ": the OpenSCAD preview leaves it out (tools/make_stl.py makes one).");
+                    if (p.Name == "PI_KEYSTONE_2") Parts.KeystonePorts(c, p);
                     parts[f[0]] = p;
                     order.Add(p);
                 }

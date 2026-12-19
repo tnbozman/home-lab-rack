@@ -12,12 +12,12 @@ dotnet run --project preview/RackBuilder.Preview.csproj -c Release -- out --prev
 
 # SOLIDWORKS build
 dotnet build RackBuilder.csproj -c Release
-.\bin\Release\net10.0-windows\RackBuilder.exe out --Only XGS_SHELF_2U,CABLE_CLIP   # just these parts, no assembly
+.\bin\Release\net10.0-windows\RackBuilder.exe out --Only XGS_SHELF_2U,SWITCH_SHELF_1U   # just these parts, no assembly
 .\bin\Release\net10.0-windows\RackBuilder.exe out                                  # everything, about 1.5 min
 ```
 
 - Exit codes: 0 done, 1 can't connect to SOLIDWORKS, 2 failed, 3 bad parameters or a failed design check (nothing built).
-- There is no test suite. The checks in `src/Checks.cs` are the tests. After a geometry change, also run `--preview` with the other layouts: `--OwnFrame 1`, `--Laptops 1`, `--PiCluster 0`, `--SwitchBayU 0 --FanU 6 --Fan40Count 4`, `--KwsDir none` (the stand-in frame).
+- There is no test suite. The checks in `src/Checks.cs` are the tests. After a geometry change, also run `--preview` with the other layouts: `--OwnFrame 1`, `--Laptops 1`, `--PiCluster 0`, `--SwitchBayU 0 --FanU 6 --Fan40Count 4`, `--KwsDir none` (the stand-in frame), `--XgsPortsFront 0 --XgsAntennaUp 0 --ClipUs 3`, `--SdrPortsFront 0`, `--SmaPerSdr 0`, `--ExtPerSdr 0`, `--XgsPsu 0`.
 
 ## SOLIDWORKS
 
@@ -54,6 +54,7 @@ Conventions:
 
 - `InRange` decides whether a feature went the right way: end caps inside the range, side faces overlapping it. SOLIDWORKS merges coplanar side faces, so a side face can be longer than the feature, and a wrong-way cut can end exactly on the boundary. Don't loosen it.
 - Each part's SOLIDWORKS volume is compared with `PartDef.Volume`, worked out from its ops; a mismatch fails the run. It catches a missing vent grid, not a missing screw hole.
+- Engraved text is an `Op` with `Labels` instead of `Loops`. `Checks` works out its size from Arial Bold widths; the volume check leaves it out. SOLIDWORKS's character height is the em / 1.335.
 - SOLIDWORKS discards an empty sketch, which shows up as "Could not select SketchN". OpenSCAD hides the same mistake, so `Checks` rejects any op with no loops.
 - COM calls are cross-process and slow. Do maths in C#, not through `MathUtility`, inside loops.
 
@@ -61,6 +62,7 @@ Conventions:
 
 - KWS is under the MakerWorld Exclusive License. Never commit its files or anything made from them. `kws/files/` and `out/` are git-ignored.
 - The 6U frame is cut out of KWS's 9U assembly by height: the `zfrom, zto` columns in `kws/layout.csv`. Positions there are absolute, so changing `--RackU` or a U position also means changing y in the matching rows.
+- `PI_KEYSTONE_2` is KWS's remix template with our `Op`s cut into it (`Parts.KeystonePorts`, in the file's axes), so its STL is KWS-derived: never commit it.
 - Missing files are skipped with a note. With none present, stand-ins are drawn (`REF_KWS_FRAME`, `REF_KWS_TOP`, `REF_FAN_120`). The frame's solid legs have no side-plate slots or foot shape, so Interference Detection reports `SIDE_HONEY_3U` and `FOOT_CLAMP` against it. Any other pair is a real clash.
 - With the real files there are 4: each `FOOT_CLAMP` squeezing its foot bar by a deliberate 0.5 mm. STL and 3MF parts import as graphics bodies and are never checked.
 - The stand-in is simplified. Check anything that mounts to the frame against the real STEP: look for contact as well as overlap (Treat coincidence as interference).

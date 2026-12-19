@@ -129,8 +129,22 @@ namespace RackBuilder
             if (!asm && drop.Length > 0) DropBodies(m, b => b.Name.StartsWith(drop, StringComparison.OrdinalIgnoreCase));
             if (!asm && d.KeepZ != null)
                 DropBodies(m, b => { var q = (double[])b.GetBodyBox(); return q[2] / MM < d.KeepZ[0] - 0.1 || q[5] / MM > d.KeepZ[1] + 0.1; });
+            if (d.Ops.Count > 0)
+            {
+                if (asm) throw new Exception(d.Name + ": can't cut an imported assembly.");
+                double was = VolumeOf(m), tol;
+                MakeOps(m, d);
+                CheckOneBody(m, d);
+                // The change in volume must be what the operations do to the plain block they are made in.
+                var block = new PartDef { Name = d.Name }; block.Ops.Add(d.Stock); block.Ops.AddRange(d.Ops);
+                double want = block.Volume(out tol) - new PartDef { Ops = { d.Stock } }.Volume(out _), got = VolumeOf(m) - was;
+                if (Math.Abs(got - want) > tol)
+                    throw new Exception(string.Format("{0} changed by {1:F2} cm3 in SOLIDWORKS, but its operations make {2:F2} cm3 (+/- {3:F2}).", d.Name, got / 1000, want / 1000, tol / 1000));
+                Console.WriteLine(string.Format("  volume changed by {0:F2} cm3, expected {1:F2} +/- {2:F2}", got / 1000, want / 1000, tol / 1000));
+            }
             string path = Path.Combine(sub, d.Name + (asm ? ".SLDASM" : ".SLDPRT"));
             SaveDoc(m, path);
+            if (d.Printed) ExportStl(app, m, Path.Combine(dir, d.Name + ".STL"));
             app.CloseDoc(m.GetTitle());
             return path;
         }
@@ -156,36 +170,11 @@ namespace RackBuilder
             var m = (ModelDoc2)app.ActiveDoc;
             if (m == null) throw new Exception("Could not create a part. Set Tools > Options > Default Templates > Part.");
             Console.WriteLine(d.Name + ":");
-            m.SketchManager.AddToDB = true;
-            m.SketchManager.DisplayWhenAdded = false;
-            var view = m.ActiveView as ModelView;
-            if (view != null) view.EnableGraphicsUpdate = false;
-            for (int i = 0; i < d.Ops.Count; i++)
-            {
-                Op op = d.Ops[i];
-                Console.WriteLine(string.Format("  op {0}/{1}: {2} on {3}, {4:0.##} to {5:0.##}", i + 1, d.Ops.Count,
-                    op.Cut ? "cut" : "extrude", op.Plane, op.From, op.To));
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                string sk = OpenSketch(m, op.Plane);
-                // Read the transform once and apply it here: a COM call per point is slow.
-                var toSketch = (double[])((MathTransform)((Sketch)m.SketchManager.ActiveSketch).ModelToSketchTransform).ArrayData;
-                foreach (Loop l in op.Loops) DrawLoop(m, toSketch, op.Plane, l);
-                double drawn = sw.Elapsed.TotalSeconds;
-                m.SketchManager.InsertSketch(true);   // close
-                double closed = sw.Elapsed.TotalSeconds;
-                MakeFeature(m, d.Name, op, sk);
-                if (sw.Elapsed.TotalSeconds > 2)
-                    Console.WriteLine(string.Format("    {0:F1} s: sketch {1:F1}, close {2:F1}, feature {3:F1}", sw.Elapsed.TotalSeconds,
-                        drawn, closed - drawn, sw.Elapsed.TotalSeconds - closed));
-            }
-            if (view != null) view.EnableGraphicsUpdate = true;
-
-            var bodies = (object[])((PartDoc)m).GetBodies2((int)swBodyType_e.swSolidBody, true);
-            if (bodies == null || bodies.Length != 1)
-                Console.WriteLine("  WARNING: " + d.Name + " has " + (bodies == null ? 0 : bodies.Length) + " bodies, expected 1");
+            MakeOps(m, d);
+            CheckOneBody(m, d);
 
             // A feature that went wrong without an error shows up as the wrong volume.
-            double got = ((MassProperty)m.Extension.CreateMassProperty()).Volume * 1e9, tol;
+            double got = VolumeOf(m), tol;
             double want = d.Volume(out tol);
             if (Math.Abs(got - want) > tol)
                 throw new Exception(string.Format("{0} is {1:F1} cm3 in SOLIDWORKS, but its operations make {2:F1} cm3 (+/- {3:F1}).", d.Name, got / 1000, want / 1000, tol / 1000));
@@ -202,6 +191,43 @@ namespace RackBuilder
             app.CloseDoc(m.GetTitle());
             return path;
         }
+
+        static void MakeOps(ModelDoc2 m, PartDef d)
+        {
+            m.SketchManager.AddToDB = true;
+            m.SketchManager.DisplayWhenAdded = false;
+            var view = m.ActiveView as ModelView;
+            if (view != null) view.EnableGraphicsUpdate = false;
+            for (int i = 0; i < d.Ops.Count; i++)
+            {
+                Op op = d.Ops[i];
+                Console.WriteLine(string.Format("  op {0}/{1}: {2} on {3}, {4:0.##} to {5:0.##}", i + 1, d.Ops.Count,
+                    op.Cut ? "cut" : "extrude", op.Plane, op.From, op.To));
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                string sk = OpenSketch(m, op.Plane);
+                // Read the transform once and apply it here: a COM call per point is slow.
+                var toSketch = (double[])((MathTransform)((Sketch)m.SketchManager.ActiveSketch).ModelToSketchTransform).ArrayData;
+                foreach (Loop l in op.Loops) DrawLoop(m, toSketch, op.Plane, l);
+                foreach (Label l in op.Labels) DrawLabel(m, toSketch, op.Plane, l);
+                double drawn = sw.Elapsed.TotalSeconds;
+                m.SketchManager.InsertSketch(true);   // close
+                double closed = sw.Elapsed.TotalSeconds;
+                MakeFeature(m, d.Name, op, sk);
+                if (sw.Elapsed.TotalSeconds > 2)
+                    Console.WriteLine(string.Format("    {0:F1} s: sketch {1:F1}, close {2:F1}, feature {3:F1}", sw.Elapsed.TotalSeconds,
+                        drawn, closed - drawn, sw.Elapsed.TotalSeconds - closed));
+            }
+            if (view != null) view.EnableGraphicsUpdate = true;
+        }
+
+        static void CheckOneBody(ModelDoc2 m, PartDef d)
+        {
+            var bodies = (object[])((PartDoc)m).GetBodies2((int)swBodyType_e.swSolidBody, true);
+            if (bodies == null || bodies.Length != 1)
+                Console.WriteLine("  WARNING: " + d.Name + " has " + (bodies == null ? 0 : bodies.Length) + " bodies, expected 1");
+        }
+
+        static double VolumeOf(ModelDoc2 m) { return ((MassProperty)m.Extension.CreateMassProperty()).Volume * 1e9; }   // mm3
 
         static readonly Dictionary<SketchPlane, string[]> PlaneNames = new Dictionary<SketchPlane, string[]> {
             { SketchPlane.Front, new[] { "Front Plane", "Front", "Plane1" } },
@@ -232,6 +258,16 @@ namespace RackBuilder
             double[] w = Op.ToModel(p, u, v, 0);
             return Enumerable.Range(0, 3).Select(j =>
                 (w[0] * xf[j] + w[1] * xf[3 + j] + w[2] * xf[6 + j]) * MM * xf[12] + xf[9 + j]).ToArray();
+        }
+
+        static void DrawLabel(ModelDoc2 m, double[] xf, SketchPlane p, Label l)
+        {
+            double[] a = ToSketch(xf, p, l.U, l.V);
+            var t = m.InsertSketchText(a[0], a[1], 0, l.S, 0, 0, 0, 100, 100) as SketchText;
+            if (t == null) throw new Exception("Could not write the label " + l.S);
+            var f = (TextFormat)t.GetTextFormat();
+            f.TypeFaceName = "Arial"; f.Bold = true; f.CharHeight = l.Em / 1.335 * MM;   // SOLIDWORKS's character height is less than the em: measured
+            if (!t.SetTextFormat(false, f)) throw new Exception("Could not set the size of the label " + l.S);
         }
 
         static void DrawLoop(ModelDoc2 m, double[] xf, SketchPlane p, Loop l)

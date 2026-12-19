@@ -60,8 +60,40 @@ namespace RackBuilder
         public double MaxV { get { return IsCircle ? C[1] + R : Pts.Max(p => p[1]); } }
     }
 
+    // Engraved text (Arial Bold) on the Front plane: (U, V) is the left end of its baseline, H the height of a capital.
+    public class Label
+    {
+        public string S; public double U, V, H;
+        const double CapPerEm = 0.716;
+        public double Em { get { return H / CapPerEm; } }
+        public double W { get { return S.Sum(ch => Advance(ch)) * Em; } }
+        static double Advance(char c)
+        {
+            if (char.IsDigit(c)) return 0.556;
+            switch (c)
+            {
+                case ' ': case 'I': return 0.278;
+                case '-': return 0.333;
+                case '<': case '>': return 0.584;
+                case 'E': case 'P': case 'S': case 'V': case 'X': case 'Y': return 0.667;
+                case 'F': case 'L': case 'T': case 'Z': return 0.611;
+                case 'M': return 0.833; case 'W': return 0.944;
+                case 'G': case 'O': case 'Q': return 0.778;
+                default: return 0.722;
+            }
+        }
+        // where: -1 = (u, v) is the left end, 0 = the middle, 1 = the right end
+        public static Label At(string s, double u, double v, double h, int where)
+        {
+            var l = new Label { S = s.ToUpperInvariant(), V = v, H = h };
+            l.U = u - (where + 1) / 2.0 * l.W;
+            return l;
+        }
+    }
+
     public class Op
     {
+        public List<Label> Labels = new List<Label>();   // a cut of text instead of loops
         public bool Cut;
         public SketchPlane Plane;
         public List<Loop> Loops = new List<Loop>();   // a boss: one outer loop, any further loops are holes in it
@@ -91,8 +123,9 @@ namespace RackBuilder
         // Model bounding box of this operation: { xmin, ymin, zmin, xmax, ymax, zmax }.
         public double[] Box()
         {
-            double u0 = Loops.Min(l => l.MinU), u1 = Loops.Max(l => l.MaxU);
-            double v0 = Loops.Min(l => l.MinV), v1 = Loops.Max(l => l.MaxV);
+            bool text = Loops.Count == 0;   // labels only; Contains leaves them out, as too small to matter for the volume
+            double u0 = text ? Labels.Min(l => l.U) : Loops.Min(l => l.MinU), u1 = text ? Labels.Max(l => l.U + l.W) : Loops.Max(l => l.MaxU);
+            double v0 = text ? Labels.Min(l => l.V) : Loops.Min(l => l.MinV), v1 = text ? Labels.Max(l => l.V + l.H) : Loops.Max(l => l.MaxV);
             double[] a = ToModel(Plane, u0, v0, From), b = ToModel(Plane, u1, v1, To);
             return new[] { Math.Min(a[0], b[0]), Math.Min(a[1], b[1]), Math.Min(a[2], b[2]),
                            Math.Max(a[0], b[0]), Math.Max(a[1], b[1]), Math.Max(a[2], b[2]) };
@@ -114,7 +147,9 @@ namespace RackBuilder
             return Instances.Count > 0 ? Instances : new List<double[]> { new[] { At[0], At[1], At[2], 0 } };
         }
         public string Color = "#f7b600";
-        public string ImportFile;              // a library part (KWS): drawn from this file (STEP or STL), no Ops
+        public string ImportFile;              // a library part (KWS): drawn from this file (STEP or STL); any Ops are then made on it, in the file's axes
+        public Op Stock;                       // with Ops on an imported part: a plain solid block of the file that holds every cut, to check the volume
+        public double[] FileBox;               // its size, for a part with no mesh
         public double[] KeepZ;                 // keep only the file's bodies that lie between these heights (file z, mm); null = all
         public string MeshFile;                // its STL, for sizes and OpenSCAD; null if there is none
 
@@ -128,7 +163,7 @@ namespace RackBuilder
         // Bounding box of the bosses (cuts never make a part bigger).
         public double[] Box()
         {
-            if (ImportFile != null) return MeshFile != null ? Library.StlBox(MeshFile) : new double[6];
+            if (ImportFile != null) return MeshFile != null ? Library.StlBox(MeshFile) : FileBox ?? new double[6];
             var bs = Ops.Where(o => !o.Cut).Select(o => o.Box()).ToList();
             return new[] { bs.Min(b => b[0]), bs.Min(b => b[1]), bs.Min(b => b[2]), bs.Max(b => b[3]), bs.Max(b => b[4]), bs.Max(b => b[5]) };
         }
