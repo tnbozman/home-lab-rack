@@ -66,4 +66,4 @@ Conventions:
 - Missing files are skipped with a note. With none present, stand-ins are drawn (`REF_KWS_FRAME`, `REF_KWS_TOP`, `REF_FAN_120`). The frame's solid legs have no side-plate slots or foot shape, so Interference Detection reports `SIDE_HONEY_3U` and `FOOT_CLAMP` against it. Any other pair is a real clash.
 - With the real files there are 4: each `FOOT_CLAMP` squeezing its foot bar by a deliberate 0.5 mm. STL and 3MF parts import as graphics bodies and are never checked.
 - The stand-in is simplified. Check anything that mounts to the frame against the real STEP: look for contact as well as overlap (Treat coincidence as interference).
-- `tools/*.py` (STL conversion, honeycomb base, clash check) need Python; the `pip install` line is in the docstrings. Python was not installed on this PC as of December 2026.
+- `tools/*.py` (STL conversion, clash check, and the honeycomb base, which the 6U rack no longer uses) need Python; the `pip install` line is in the docstrings. Python was not installed on this PC as of December 2026.

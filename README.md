@@ -13,7 +13,7 @@ KWS is under the MakerWorld Exclusive License, so its files are never committed 
 - SOLIDWORKS imports the STEP into `out/library/` and adds it to `SophosRack.SLDASM`. Run Evaluate > Interference Detection there.
 - The OpenSCAD preview needs an STL beside the STEP. `python tools/make_stl.py <file.step>` writes one, plus one STL per solid for the clash check.
 - `tools/clash.py` reports every overlap between our parts and the KWS solids, from meshes, without SOLIDWORKS. Its docstring has the steps.
-- A file that is missing is skipped with a note. With no KWS files at all, RackBuilder draws a stand-in KWS frame instead: four legs that are the rails, the base shelf, and a simplified top with the 120 mm fan and handles (`REF_KWS_TOP`, `REF_FAN_120`). Don't print the stand-ins. It uses sizes measured from the KWS STEP (`--KwsLegW 32.9`, `--KwsLegD 34`, `--KwsD 260`, `--RailBottom 34.6`).
+- A file that is missing is skipped with a note. With no KWS files at all, RackBuilder draws a stand-in KWS frame instead: four legs that are the rails, the bottom ring of foot and side bars (no base plate: `SWITCH_SHELF_1U` replaces it), and a simplified top with the 120 mm fan and handles (`REF_KWS_TOP`, `REF_FAN_120`). Don't print the stand-ins. It uses sizes measured from the KWS STEP (`--KwsLegW 32.9`, `--KwsLegD 34`, `--KwsD 260`, `--RailBottom 34.6`).
 
 In KWS the four legs are the rails. They are L-shaped: the M5 holes go through an 8 mm rail at the outer face, so the rear rail's inner face is at z = -252, 26 mm behind the front of the rear legs. The rack is 288 W × 260 D × about 364 H mm with the handles. RackBuilder's axes: x to the right, y up, z toward the front. x = 0 is the rack centre, z = 0 the front face of the front legs, and y = `--RailBottom` the bottom of the lowest U.
 
@@ -74,11 +74,11 @@ The build prints the hardware for RackBuilder's own parts. KWS lists the hardwar
 | M5 x 16 screws, socket head | 4 | Dock beams to the dock's walls. A hex head doesn't fit the recess |
 | M5 x 30 screws, socket head | 4 | Foot clamps into the dock beams |
 | M5 heat-set inserts, 7 mm OD x 8 mm | 8 | Four in the tops of the dock's walls, four in the beams from below |
-| M5 x 40 screws | 8 | Shelves' rear tabs, through the spacers or the power supply tray, into the rear rail |
+| M5 x 40 screws, socket head | 8 | Shelves' rear tabs, through the spacers or the power supply tray, into the rear rail |
 | M2.5 x 6 screws | 16 | Pis on their sleds |
 | SMA bulkhead jumpers: threaded bulkhead jack with nut and washer, to an SMA plug | 8 of about 250 mm, 1 of about 200 mm | PlutoSkys, RTL-SDR |
 | SMA bulkhead adapter, female both ends | 5 | EXT holes: four for the PlutoSkys, one for the RTL-SDR |
-| SMA lead, male both ends, 100 to 150 mm | 4 | EXT to a PlutoSky's TX or RX, at the front |
+| SMA lead, male both ends, 100 to 150 mm | 5 | EXT to TX or RX, at the front: four for the PlutoSkys, one for the RTL-SDR |
 | Network lead, 0.5 m | 1 | XGS port 1 to switch port 1 |
 | USB-A extension lead | 1 | RTL-SDR |
 | Hook-and-loop strap, 20 mm | 5 short lengths | SDR sled, and two for the XGS's power supply |
@@ -146,4 +146,4 @@ The checks refuse anything that won't fit the P1S bed (256 mm), fans that run in
 
 **Differences from TreeBuilder.** Sketches go on three planes instead of only the Front plane. Each point goes through the sketch's `ModelToSketchTransform`, so the code never has to know how SOLIDWORKS orients a Top or Right plane sketch. Each extrude or cut is checked: its faces must sit between the two offsets it asked for. If they don't, it is undone and redone with the direction or offset flag flipped. That handles the direction flags varying by plane, which would otherwise be guesswork.
 
-**Run in SOLIDWORKS.** The default rack builds in SOLIDWORKS 3DEXPERIENCE R2027x with the real KWS files and with the stand-ins. The KWS frame imports as multi-body parts; `kws/layout.csv` can keep only the bodies between two heights. STL and 3MF files (fan plate, keystone panel, Pi cluster) come in as graphics only, so Interference Detection ignores them. On .NET 10 it attaches to SOLIDWORKS through `GetActiveObject` in oleaut32, because `Marshal.GetActiveObject` no longer exists. If your SOLIDWORKS is another release, change `SWAPI` in `RackBuilder.csproj`.
+**Run in SOLIDWORKS.** The default rack builds in SOLIDWORKS 3DEXPERIENCE R2027x with the real KWS files and with the stand-ins. The KWS frame imports as multi-body parts; `kws/layout.csv` can keep only the bodies between two heights. STL and 3MF files (fan plate, Pi cluster) come in as graphics only, so Interference Detection ignores them. On .NET 10 it attaches to SOLIDWORKS through `GetActiveObject` in oleaut32, because `Marshal.GetActiveObject` no longer exists. If your SOLIDWORKS is another release, change `SWAPI` in `RackBuilder.csproj`.

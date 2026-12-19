@@ -174,8 +174,8 @@ namespace RackBuilder
         public double XgsU = 1;                // 2U: U1-U2
         public double SdrU = 3;
         public double PiU = 4;                 // 2U: U4-U5
-        public double BlankU = 0;              // spare U for a solid blank; 0 = none (U7 is the PDU on KWS)
-        public double FanU = 0;                // 1U intake panel; 0 = none (on KWS the switch bay takes in air)
+        public double BlankU = 0;              // spare U for a solid blank; 0 = none
+        public double FanU = 0;                // 1U intake panel; 0 = none (on KWS the switch shelf's vented floor takes in air)
         public double SwitchBayU = 6;          // KWS: the CS101-8 on SWITCH_SHELF_1U, the bottom U
 
         public bool Preview, Scad;

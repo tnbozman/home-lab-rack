@@ -172,7 +172,7 @@ namespace RackBuilder
                     need(c.DockWallT - c.InsertHoleD >= 6, "Under 3 mm of wall beside the inserts in DOCK_SIDE. Raise --DockWallT.");
                 }
                 // The CS101-8 on SWITCH_SHELF_1U, behind the front legs: it must fit between the side connectors,
-                // stay under U7, and its ports must show through the bay window.
+                // leave panel above its window, and its ports must show through that window.
                 need(c.SwW / 2 + 1 <= Parts.KwsHalfW(c) - 15.1, "The CS101-8 doesn't fit between the KWS side connectors.");
                 need(c.SwShelfTop + c.SwH - 1 + 5 <= c.UnitHeight - c.PanelGap / 2, "Under 5 mm of panel above the switch's window. Lower --SwShelfTop.");
                 need(c.SwGap >= 1 && c.SwStopGap >= 0.5, "The switch needs clearance: --SwGap at least 1, --SwStopGap at least 0.5.");
