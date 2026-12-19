@@ -11,7 +11,7 @@ A model of a 10-inch, 6U homelab rack built on the [KWS Rack v2](https://makerwo
 KWS is under the MakerWorld Exclusive License, so its files are never committed here. Download the KWS Rack v2 zip from MakerWorld and unzip it into `kws/files/`, which git ignores. [`kws/layout.csv`](kws/layout.csv) says where each file goes, by position and rotation, one line per placement. By default it makes the 6U frame from KWS's own 9U assembly (`STEP files - for remixes/full-rack-assembled-9u.step`), the only assembled frame in the zip: it keeps the 6U legs and base, leaves out the 3U extension, and sets the top connectors and handles on the 6U legs. Print the KWS 6U rack without extensions.
 
 - SOLIDWORKS imports the STEP into `out/library/` and adds it to `SophosRack.SLDASM`. Run Evaluate > Interference Detection there.
-- The OpenSCAD preview needs an STL beside the STEP. `python tools/make_stl.py <file.step>` writes one, plus one STL per solid for the clash check.
+- The OpenSCAD preview needs an STL beside the STEP. `uv run tools/make_stl.py <file.step>` writes one, plus one STL per solid for the clash check.
 - `tools/clash.py` reports every overlap between our parts and the KWS solids, from meshes, without SOLIDWORKS. Its docstring has the steps.
 - A file that is missing is skipped with a note. With no KWS files at all, RackBuilder draws a stand-in KWS frame instead: four legs that are the rails, the bottom ring of foot and side bars (no base plate: `SWITCH_SHELF_1U` replaces it), and a simplified top with the 120 mm fan and handles (`REF_KWS_TOP`, `REF_FAN_120`). Don't print the stand-ins. It uses sizes measured from the KWS STEP (`--KwsLegW 32.9`, `--KwsLegD 34`, `--KwsD 260`, `--RailBottom 34.6`).
 
@@ -23,7 +23,7 @@ In KWS the four legs are the rails. They are L-shaped: the M5 holes go through a
 
 **The honeycomb base** (`tools/kws_remix.py`, a hex-grid remix of the KWS base plate) is no longer used, for the same reason.
 
-**The Pis.** The 8-bay snap-in Raspberry Pi cluster (a MakerWorld remix for KWS) goes in U4–U5. Unzip it into `kws/files/pi-cluster/` and run `python tools/make_stl.py` on each 3MF for the preview. Its files keep KWS assembly coordinates, so every row in `layout.csv` moves them down by the same 222.25 mm, and a mount moves to another bay by a multiple of 26.48 mm in x. The default mix is four Pi 5 mounts and four grill blanks, with no 40 mm fan. The mesh check finds no overlaps between the cluster, the KWS frame and our parts, including the back panel against the rear legs.
+**The Pis.** The 8-bay snap-in Raspberry Pi cluster (a MakerWorld remix for KWS) goes in U4–U5. Unzip it into `kws/files/pi-cluster/` and run `uv run tools/make_stl.py` on each 3MF for the preview. Its files keep KWS assembly coordinates, so every row in `layout.csv` moves them down by the same 222.25 mm, and a mount moves to another bay by a multiple of 26.48 mm in x. The default mix is four Pi 5 mounts and four grill blanks, with no 40 mm fan. The mesh check finds no overlaps between the cluster, the KWS frame and our parts, including the back panel against the rear legs.
 
 RackBuilder's own printed frame is still in the code, but it is off by default. `--OwnFrame 1` builds it instead of KWS.
 

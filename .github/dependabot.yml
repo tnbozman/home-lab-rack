@@ -1,0 +1,25 @@
+# Dependabot: https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+updates:
+  # NuGet packages in RackBuilder.csproj and preview/RackBuilder.Preview.csproj.
+  # (The SOLIDWORKS interop DLLs are local references, not NuGet, so Dependabot can't update them.)
+  - package-ecosystem: "nuget"
+    directories:
+      - "/"
+      - "/preview"
+    schedule:
+      interval: "weekly"
+    groups:
+      nuget:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+
+  # Python packages for tools/*.py, from pyproject.toml and uv.lock.
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      python:
+        patterns: ["*"]
+    open-pull-requests-limit: 5

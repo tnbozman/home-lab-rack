@@ -4,8 +4,7 @@ the STEP or 3MF itself):
   - a STEP: <name>.stl, plus <name>.solids/ with one STL per solid for tools/clash.py
   - a 3MF:  <name>.stl, in the 3MF's own coordinates
 
-    pip install cadquery-ocp trimesh lxml networkx
-    python tools/make_stl.py "kws/files/STEP files - for remixes/full-rack-assembled-9u.step" kws/files/pi-cluster/*.3mf
+    uv run tools/make_stl.py "kws/files/STEP files - for remixes/full-rack-assembled-9u.step" kws/files/pi-cluster/*.3mf
 """
 import os
 import sys

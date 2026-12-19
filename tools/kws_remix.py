@@ -1,9 +1,8 @@
 """Personal remixes of KWS parts, made from your own KWS download. The results stay in kws/files/remix/ (git-ignored),
 like the KWS files themselves: KWS is under the MakerWorld Exclusive License, so never commit or share them.
 
-    pip install trimesh manifold3d shapely networkx scipy
-    python tools/make_stl.py "kws/files/STEP files - for remixes/full-rack-assembled-9u.step"   # writes the .solids folder
-    python tools/kws_remix.py kws/files
+    uv run tools/make_stl.py "kws/files/STEP files - for remixes/full-rack-assembled-9u.step"   # writes the .solids folder
+    uv run tools/kws_remix.py kws/files
 
 Writes:
   remix/bottom-honeycomb-base.stl          the heavy-duty base with a hex grid in place of its diagonal slots, print
