@@ -36,8 +36,7 @@ Use socket head (Allen) screws. An external hex head doesn't fit the recesses in
 | SMA bulkhead jumper, about 250 mm: threaded jack with nut and washer, to an SMA plug | 8 | PlutoSky TX and RX to the front panel |
 | The same, about 200 mm | 1 | RTL-SDR to `RX` |
 | SMA bulkhead adapter, female both ends, with nut and washer | 5 | The `EXT` holes |
-| SMA lead, male both ends, 100 to 150 mm | 4 | `EXT` to TX or RX, at the front |
-| Short SMA lead, male both ends | 1 | RTL-SDR `EXT` to `RX` |
+| SMA lead, male both ends, 100 to 150 mm | 5 | `EXT` to TX or RX, at the front: four for the PlutoSkys, one for the RTL-SDR |
 | USB-A extension lead | 1 | RTL-SDR |
 | SMA attenuators and outside antenna coax | as you need | TX to RX tests, outside antennas |
 
