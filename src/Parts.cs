@@ -535,6 +535,9 @@ namespace RackBuilder
                 return new List<Tuple<int, string, string>>
                 {
                     Tuple.Create(panels, "M5 panel screw (length to suit the KWS rails)", "Panels into the KWS rail inserts (full rack)"),
+                    Tuple.Create(c.Laptops >= 2 ? 4 : 0, string.Format("M5 x {0:F0} socket head screw", c.DockBeamScrew), "DOCK_BEAMs to the DOCK_SIDEs, under the KWS feet: fit these first"),
+                    Tuple.Create(c.Laptops >= 1 ? 4 : 0, string.Format("M5 x {0:F0} socket head screw", c.Laptops >= 2 ? c.ClampScrew : 25), "FOOT_CLAMPs: fit them before the switch shelf"),
+                    Tuple.Create(c.Laptops >= 2 ? 8 : c.Laptops >= 1 ? 4 : 0, "M5 heat-set insert, 7 mm OD x 8 mm", c.Laptops >= 2 ? "4 in the DOCK_SIDEs' tops, 4 in the DOCK_BEAMs from below" : "LAPTOP_PODs, for the FOOT_CLAMPs"),
                     Tuple.Create(c.SwitchBayU >= 1 ? 8 : 4, "M5 x 40 screw", "Shelves' rear tabs, through REAR_SPACER or XGS_PSU_TRAY, into the rear rail inserts"),
                     Tuple.Create(c.SdrPortsFront >= 1 ? (int)(c.SdrCount * c.SmaPerSdr) : 0, "SMA bulkhead jumper, about 250 mm", "PlutoSkys: bulkhead jack with nut and washer, to an SMA plug"),
                     Tuple.Create(c.SdrPortsFront >= 1 ? 0 : (int)(c.SdrCount * c.SmaPerSdr), "SMA bulkhead adapter, female both ends", "SDR sled patch holes, with nut and washer"),
@@ -1039,7 +1042,7 @@ namespace RackBuilder
             }
             p.CutOut(R, xi - 0.01, xo + 0.01, HexGrid(c, -d + 40, y0 + 8, -40, y0 + h - 8).ToArray());
             foreach (double z in DockBeamZ)
-                p.CutOut(T, y0 + h - 10, y0 + h + 1, Loop.Circle(xi + c.DockWallT / 2, z, c.InsertHoleD / 2));
+                p.CutOut(T, y0 + h - c.DockInsertDepth, y0 + h + 1, Loop.Circle(xi + c.DockWallT / 2, z, c.InsertHoleD / 2));
             p.Instances = new List<double[]> { new[] { 0, 0, 0.0, 0 }, new[] { 0, 0, -c.KwsD, 1.0 } };
             return p;
         }
@@ -1060,7 +1063,8 @@ namespace RackBuilder
             return p;
         }
 
-        // Beam across the walls' tops under a KWS foot: counterbored M5 into each wall, an insert for the foot clamp.
+        // Beam across the walls' tops under a KWS foot: counterbored M5 into each wall, and an insert for each foot clamp, set
+        // from below so that the clamp's screw pulls it into a shoulder.
         static PartDef DockBeam(Cfg c)
         {
             var p = new PartDef { Name = "DOCK_BEAM", Description = "Laptop dock beam under a KWS foot",
@@ -1070,8 +1074,9 @@ namespace RackBuilder
             foreach (int sx in new[] { -1, 1 })
             {
                 p.CutOut(T, b - 1, top + 1, Loop.Circle(sx * xb, 0, c.M5Clear / 2));
-                p.CutOut(T, top - 5.5, top + 1, Loop.Circle(sx * xb, 0, 4.6));
-                p.CutOut(T, top - 10, top + 1, Loop.Circle(sx * c.ClampX, -12, c.InsertHoleD / 2));
+                p.CutOut(T, top - c.DockBoreH, top + 1, Loop.Circle(sx * xb, 0, c.DockBoreD / 2));
+                p.CutOut(T, b - 1, top + 1, Loop.Circle(sx * c.ClampX, -12, c.M5Clear / 2));
+                p.CutOut(T, b - 1, b + c.InsertPocket, Loop.Circle(sx * c.ClampX, -12, c.InsertHoleD / 2));
             }
             p.Instances = new List<double[]> { new[] { 0, 0, DockBeamZ[0], 0 }, new[] { 0, 0, DockBeamZ[1], 1.0 } };
             return p;
@@ -1098,8 +1103,8 @@ namespace RackBuilder
                                   Material = "PETG", Color = "#f7b600", PrintNote = "Strap down; no supports" };
             double h = c.FootBarH, w = 8;
             p.Boss(R, -w, w, Loop.Poly(new[] { new[] { -12.0, 0 }, new[] { -6.0, 0 }, new[] { -6.0, h - 0.5 }, new[] { 18.0, h - 0.5 },
-                                                 new[] { 18.0, h + 6 }, new[] { -12.0, h + 6 } }));
-            p.CutOut(T, -1, h + 7, Loop.Circle(0, 0, c.M5Clear / 2));
+                                                 new[] { 18.0, h + c.ClampStrapT }, new[] { -12.0, h + c.ClampStrapT } }));
+            p.CutOut(T, -1, h + c.ClampStrapT + 1, Loop.Circle(0, 0, c.M5Clear / 2));
             double top = PodTop(c), zf = -(c.KwsLegD + 5), zr = -(c.KwsD - c.KwsLegD - 5);
             foreach (int sx in new[] { -1, 1 })
             {
@@ -1122,18 +1127,17 @@ namespace RackBuilder
             return p;
         }
 
-        // Bottom shelf, 1U, in place of the KWS base plate: an open front for the switch's ports, a vented floor to the rear rail
+        // Bottom shelf, 1U, in place of the KWS base plate: a window for the switch's ports, a vented floor to the rear rail
         // with ribs under it, and rear tabs. The switch is wider than the rail opening: its front tucks in just behind the front
         // rails, which stop it sliding out, and it overhangs the floor each side. It goes in through the side of the rack.
         static PartDef SwitchShelf(Cfg c)
         {
             double xy = c.SwShelfTop, fy = xy - c.SwShelfT, y0 = c.PanelGap / 2 + 0.6, fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = ShelfBack(c);
             double w = BayWindowW(c) / 2, top = c.UnitHeight - c.PanelGap / 2;
-            // No flanges: the switch's front is where they would be. The opening has no top edge, so leads from the back of the
-            // rack can come forward over the switch, and air can get in.
-            var p = Panel(c, "SWITCH_SHELF_1U", 1, "Bottom shelf for the CS101-8, 1U: open front at the ports, floor to the rear rail", -1);
+            // No flanges: the switch's front is where they would be. The window's edges cover 1 mm of the switch, top and bottom.
+            var p = Panel(c, "SWITCH_SHELF_1U", 1, "Bottom shelf for the CS101-8, 1U: window for the ports, floor to the rear rail", -1);
             p.PrintNote = "Standing on its front face, floor vertical; no supports";
-            p.CutOut(F, -c.PanelT - 1, 1, Loop.Rect(-w, xy + 1, w, c.UnitHeight + 1));
+            p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-w, xy + 1, w, xy + c.SwH - 1, c.Chamfer));
             // floor, vents, ribs, rear cross bar
             p.Boss(T, fy, xy, Loop.Rect(-fi, -c.PanelT + 0.01, fi, back - c.ShelfRearT));
             p.CutOut(T, fy - 1, xy + 1, HexGrid(c, -fi + 8, -c.PanelT - 8, fi - 8, back + 12).ToArray());

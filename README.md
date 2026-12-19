@@ -15,9 +15,9 @@ KWS is under the MakerWorld Exclusive License, so its files are never committed 
 
 In KWS the four legs are the rails. They are L-shaped: the M5 holes go through an 8 mm rail at the outer face, so the rear rail's inner face is at z = -252, 26 mm behind the front of the rear legs. The rack is 288 W × 260 D × about 364 H mm with the handles. RackBuilder's axes: x to the right, y up, z toward the front. x = 0 is the rack centre, z = 0 the front face of the front legs, and y = `--RailBottom` the bottom of the lowest U.
 
-**The switch.** The CS101-8 is wider than the rail opening, but the legs are hollow behind their 8 mm rails, so its front tucks in there: it sits on `SWITCH_SHELF_1U` (U6) with its ports about 14 mm behind the panel's front face, in an opening nearly as wide as the rack. The opening has no top edge: the 8 mm above the switch lets leads from the back, such as power, through to the front. Put the switch in through the side of the rack before the Pi cluster and the side plate. Use M5 x 12 screws for this panel: longer ones reach the switch. The shelf replaces the KWS **heavy-duty base plate and bottom-shelf stoppers**: don't print those. SOLIDWORKS deletes them from the imported frame (`--KwsDrop`).
+**The switch.** The CS101-8 is wider than the rail opening, but the legs are hollow behind their 8 mm rails, so its front tucks in there: it sits on `SWITCH_SHELF_1U` (U6) with its ports about 14 mm behind the panel's front face, in an opening nearly as wide as the rack. The window frames the switch's front, with a straight bar along the top. Put the switch in through the side of the rack before the Pi cluster and the side plate. Use M5 x 12 screws for this panel: longer ones reach the switch. The shelf replaces the KWS **heavy-duty base plate and bottom-shelf stoppers**: don't print those. SOLIDWORKS deletes them from the imported frame (`--KwsDrop`).
 
-**Cabling.** The WAN lead comes up the right front leg through three `LEAD_CLIP`s and into the XGS's port 2 (WAN). It can reach the front round the side of the rack, or from the back through the gap over the switch. The LAN lead goes from the XGS's port 1 down the left leg, through three more clips, into the switch's port 1. The XGS's power supply sits behind it on `XGS_PSU_TRAY`, held by two straps; its 12 V lead runs forward over the XGS and out through the notch at the top of the window. Port positions are from Sophos's manuals. Coax from an outside antenna comes in at the back of the SDR sled to an `EXT` hole; a short lead at the front joins it to TX or RX.
+**Cabling.** The WAN lead comes up the right front leg through three `LEAD_CLIP`s and into the XGS's port 2 (WAN). It reaches the front round the right-hand side of the rack. The LAN lead goes from the XGS's port 1 down the left leg, through three more clips, into the switch's port 1. The XGS's power supply sits behind it on `XGS_PSU_TRAY`, held by two straps; its 12 V lead runs forward over the XGS and out through the notch at the top of the window. Port positions are from Sophos's manuals. Coax from an outside antenna comes in at the back of the SDR sled to an `EXT` hole; a short lead at the front joins it to TX or RX.
 
 **The honeycomb base** (`tools/kws_remix.py`, a hex-grid remix of the KWS base plate) is no longer used, for the same reason.
 
@@ -33,7 +33,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | U1-U2 | XGS 88w on `XGS_SHELF_2U` (front panel with a window, floor to the rear rail, stop behind the unit, rear tabs). Its ports and antennas face the front (`--XgsPortsFront 1`), so its leads stay at the front; its LEDs face the back. The antennas fold up in front of the rack. A notch in the panel lets the 12 V lead out, and `XGS_PSU_TRAY` carries the floor on to the back of the frame for the power supply |
 | U3 | SDR sled: 2 x PlutoSky R1 with their Ethernet, USB-C and SD card at the front, and 1 x RTL-SDR V3 with its USB plug at the front. Coax brings the SMAs at the back to labelled SMA holes in the front panel (TX1, RX1, TX2, RX2 for each PlutoSky, RX for the RTL-SDR), where an antenna or a TX-RX attenuator screws on. Below them, EXT1 and EXT2 for each PlutoSky, and EXT for the RTL-SDR, bring in coax from outside antennas |
 | U4-U5 | 8-bay snap-in Pi cluster (a KWS remix, files in `pi-cluster/`): four Pi 5 mounts with handles, four grill blanks, back panel and PSU shelf |
-| U6 | CS101-8 on `SWITCH_SHELF_1U`, the bottom shelf: open front at the ports, vented floor to the rear rail |
+| U6 | CS101-8 on `SWITCH_SHELF_1U`, the bottom shelf: window for the ports, vented floor to the rear rail |
 
 ## Parts
 
@@ -49,14 +49,16 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | `LEAD_CLIP` | 6 (`--LeadClips` left, `--WanClips` right, both `3T,4T,5B`) | Open channel beside the panels for two network leads, its tab under a panel screw; turned over it fits the right leg. Those screws need to be 3 mm longer | PETG, on its side |
 | `DOCK_SIDE` | 2 | Laptop dock under the rack (default, `--Laptops 2`): side walls with two ledges each for the floors, so two closed laptops lie flat, long side front to back (XPS 15 9500 below, Surface Book above), ends sticking out about 42 mm front and back | PETG, outer face down, diagonal on the bed |
 | `DOCK_FLOOR` | 4 | Solid floor of a laptop slot, two halves per slot. Its lips drop onto the walls' ledges, between the end stops | PETG, top face down |
-| `DOCK_BEAM` | 2 | Across the walls' tops under each KWS foot; counterbored M5 into inserts in the walls | PETG, top down, diagonal |
+| `DOCK_BEAM` | 2 | Across the walls' tops under each KWS foot; recessed M5 x 16 into inserts in the walls' tops, and an insert under each foot clamp, set from below against a shoulder | PETG, top down, diagonal |
 | `LAPTOP_POD` | 2 (with `--Laptops 1`) | Alternative: upright laptop slots beside the rack instead of the dock | PETG, diagonal |
-| `FOOT_CLAMP` | 4 | Strap over a KWS foot bar with a heel on the dock beam (or pod); one M5 into an insert under it | PETG, strap down |
-| `SWITCH_SHELF_1U` | 1 | Bottom shelf for the switch: open front at the ports, vented floor with ribs, rear stop, rear tabs | PETG, standing on its face |
+| `FOOT_CLAMP` | 4 | Strap over a KWS foot bar with a heel on the dock beam (or pod); one M5 x 30 into the insert under it (M5 x 25 on a pod) | PETG, strap down |
+| `SWITCH_SHELF_1U` | 1 | Bottom shelf for the switch: front panel with a window for the ports, vented floor with ribs, rear stop, rear tabs | PETG, standing on its face |
 | `REAR_SPACER` | 2 | 26 mm block between the switch shelf's rear tabs and the rear rail; two M5 x 40 go through it | PETG, on end |
 | `BLANK_1U`, `INTAKE_VENT_1U` | optional | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
 | `REF_*` | - | Plain blocks of the devices, and the XGS antennas (`--XgsAntennaUp 0` points them straight out), for clearance checks only | Not printed |
 | KWS parts | - | From `kws/layout.csv` | Print from their MakerWorld project |
+
+**Putting the dock on.** Screw the beams to the walls first: the KWS feet cover those screws. Stand the empty frame on the beams and fit the foot clamps, then the switch shelf, which leaves too little room above the clamps for their screws. Take the laptops out before lifting the rack: nothing stops them sliding out.
 
 Still to come: the XGS 88w ears, once its side screw positions are measured.
 
@@ -67,6 +69,9 @@ The build prints the hardware for RackBuilder's own parts. KWS lists the hardwar
 | Item | How many | Where |
 | --- | --- | --- |
 | M5 panel screws, length to suit the KWS rails | 24 | Panels into the KWS rail inserts (full rack) |
+| M5 x 16 screws, socket head | 4 | Dock beams to the dock's walls. A hex head doesn't fit the recess |
+| M5 x 30 screws, socket head | 4 | Foot clamps into the dock beams |
+| M5 heat-set inserts, 7 mm OD x 8 mm | 8 | Four in the tops of the dock's walls, four in the beams from below |
 | M5 x 40 screws | 8 | Shelves' rear tabs, through the spacers or the power supply tray, into the rear rail |
 | M2.5 x 6 screws | 16 | Pis on their sleds |
 | SMA bulkhead jumpers: threaded bulkhead jack with nut and washer, to an SMA plug | 8 of about 250 mm, 1 of about 200 mm | PlutoSkys, RTL-SDR |

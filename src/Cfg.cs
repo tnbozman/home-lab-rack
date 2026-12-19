@@ -193,6 +193,9 @@ namespace RackBuilder
         // 1 = upright pods beside the rack instead. FOOT_CLAMPs bolt the feet down either way.
         public double DockSlotH = 27, DockLedge = 4, DockLedgeW = 8, DockWallT = 14, DockBeamT = 12, DockBeamW = 50, DockClr = 2;
         public double DockStop = 4, DockPlateClr = 0.3;   // solid floor plates: they drop between stops at the ends of the ledges
+        // Dock screws, M5 socket head: recess for the head in the beam (it ends up under the KWS foot), depth of the inserts in the
+        // walls' tops, and the screw lengths. The clamps' inserts go into the beam from below, against a shoulder.
+        public double DockBoreD = 10, DockBoreH = 5.5, DockInsertDepth = 10, DockBeamScrew = 16, ClampScrew = 30, ClampStrapT = 6;
         public double Laptops = 2, PodT = 24, PodInnerX = 98, LaptopGap = 8, LaptopSlotW = 26, LaptopSlotD = 18;
         public double LipH = 16, LipT = 4, KwsFootDrop = 34, FootBarH = 12, ClampX = 110;
         public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 13.5" (check)

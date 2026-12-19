@@ -157,10 +157,23 @@ namespace RackBuilder
                     need(c.ShelfFloorY + c.ShelfFloorT + c.PsuH + 5 <= 2 * c.UnitHeight, "The XGS's power supply is too tall for the XGS's 2U.");
                 }
                 need(c.KwsLegW + c.RailOpening / 2 - c.HoleSpacing / 2 >= 24.5, "LEAD_CLIP sticks out past the KWS leg.");
+                if (c.Laptops >= 2)
+                {
+                    // Laptop dock: each screw grips its 8 mm insert without running into the bottom of the hole or out of the beam.
+                    const double insert = 8;
+                    double shoulder = c.DockBeamT - c.InsertPocket, strap = c.FootBarH + c.ClampStrapT;
+                    need(shoulder >= 2.9, "Under 3 mm of shoulder over the clamps' inserts in DOCK_BEAM. Raise --DockBeamT.");
+                    need(c.ClampScrew >= strap + shoulder + insert - 1 && c.ClampScrew <= strap + c.DockBeamT + 0.01, "The foot clamps' screws are too short for their inserts, or stick out under the beam. Check --ClampScrew.");
+                    double into = c.DockBeamScrew - (c.DockBeamT - c.DockBoreH);
+                    need(into >= insert - 1 && into <= c.DockInsertDepth - 0.3, "The beams' screws are too short for the inserts in the walls, or hit the bottom of the hole. Check --DockBeamScrew.");
+                    need(c.DockBoreH >= 5.2 && c.DockBoreD >= 9.5 && c.DockWallT - c.DockBoreD >= 3.9, "The recess in DOCK_BEAM must take an M5 socket head (8.5 x 5) and leave 2 mm of beam outside it.");
+                    need(c.DockBeamT - c.DockBoreH >= 5, "Under 5 mm of beam below the screw head. Raise --DockBeamT.");
+                    need(c.DockWallT - c.InsertHoleD >= 6, "Under 3 mm of wall beside the inserts in DOCK_SIDE. Raise --DockWallT.");
+                }
                 // The CS101-8 on SWITCH_SHELF_1U, behind the front legs: it must fit between the side connectors,
                 // stay under U7, and its ports must show through the bay window.
                 need(c.SwW / 2 + 1 <= Parts.KwsHalfW(c) - 15.1, "The CS101-8 doesn't fit between the KWS side connectors.");
-                need(c.SwShelfTop + c.SwH + 7 <= c.UnitHeight, "Under 7 mm above the CS101-8 for the leads from the back. Lower --SwShelfTop.");
+                need(c.SwShelfTop + c.SwH - 1 + 5 <= c.UnitHeight - c.PanelGap / 2, "Under 5 mm of panel above the switch's window. Lower --SwShelfTop.");
                 need(c.SwGap >= 1 && c.SwStopGap >= 0.5, "The switch needs clearance: --SwGap at least 1, --SwStopGap at least 0.5.");
                 need(c.SwW / 2 + 2 <= c.RailOpening / 2 + c.KwsRailW, "The CS101-8 doesn't fit between the front legs behind the rails.");
                 need(c.SwShelfTop - c.SwShelfT >= 4, "Under 3 mm of rib below the switch shelf's floor. Raise --SwShelfTop.");
