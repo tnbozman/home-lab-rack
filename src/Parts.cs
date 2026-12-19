@@ -531,24 +531,28 @@ namespace RackBuilder
             int m = (int)Math.Round(c.RackU / c.ModuleU), u = (int)c.ModuleU, joints = m + 1;
             int eia = 2 * m * 3 * u, railScrews = 2 * m * u, splice = joints * 4 * 2, braces = 2 * m, deck = 2 * 2 * 2;
             int panels = 4 * (int)c.RackU;
+            int straps = c.SdrCount >= 1 ? (int)c.SdrCount + (c.RtlCount >= 1 ? 1 : 0) : 0;
+            var ps = PanelScrews(c);
+            int ext = (int)(c.SdrCount * c.ExtPerSdr) + (c.RtlCount >= 1 ? Math.Max(0, (int)c.SmaPerRtl - 1) : 0);
             if (c.OwnFrame < 1)
                 return new List<Tuple<int, string, string>>
                 {
-                    Tuple.Create(panels, "M5 panel screw (length to suit the KWS rails)", "Panels into the KWS rail inserts (full rack)"),
+                    Tuple.Create(ps.Item1, "M5 x 10 socket head screw", "Our panels into the front rail inserts. Not longer: the switch shelf's would reach the switch"),
+                    Tuple.Create(ps.Item2, "M5 x 16 socket head screw", "Panel screws with a LEAD_CLIP under them" + (ps.Item3 > 0 ? ", and CABLE_CLIPs on the rear legs" : "")),
                     Tuple.Create(c.Laptops >= 2 ? 4 : 0, string.Format("M5 x {0:F0} socket head screw", c.DockBeamScrew), "DOCK_BEAMs to the DOCK_SIDEs, under the KWS feet: fit these first"),
                     Tuple.Create(c.Laptops >= 1 ? 4 : 0, string.Format("M5 x {0:F0} socket head screw", c.Laptops >= 2 ? c.ClampScrew : 25), "FOOT_CLAMPs: fit them before the switch shelf"),
                     Tuple.Create(c.Laptops >= 2 ? 8 : c.Laptops >= 1 ? 4 : 0, "M5 heat-set insert, 7 mm OD x 8 mm", c.Laptops >= 2 ? "4 in the DOCK_SIDEs' tops, 4 in the DOCK_BEAMs from below" : "LAPTOP_PODs, for the FOOT_CLAMPs"),
-                    Tuple.Create(c.SwitchBayU >= 1 ? 8 : 4, "M5 x 40 screw", "Shelves' rear tabs, through REAR_SPACER or XGS_PSU_TRAY, into the rear rail inserts"),
+                    Tuple.Create(c.SwitchBayU >= 1 ? 8 : 4, "M5 x 40 socket head screw", "Shelves' rear tabs, through REAR_SPACER or XGS_PSU_TRAY, into the rear rail inserts"),
                     Tuple.Create(c.SdrPortsFront >= 1 ? (int)(c.SdrCount * c.SmaPerSdr) : 0, "SMA bulkhead jumper, about 250 mm", "PlutoSkys: bulkhead jack with nut and washer, to an SMA plug"),
                     Tuple.Create(c.SdrPortsFront >= 1 ? 0 : (int)(c.SdrCount * c.SmaPerSdr), "SMA bulkhead adapter, female both ends", "SDR sled patch holes, with nut and washer"),
                     Tuple.Create(c.SdrPortsFront >= 1 ? 0 : (int)(c.SdrCount * c.SmaPerSdr), "SMA patch lead, male both ends, 150 mm", "PlutoSky SMA to a patch hole, at the front"),
                     Tuple.Create(c.RtlCount >= 1 && c.SmaPerRtl >= 1 ? 1 : 0, c.SdrPortsFront >= 1 ? "SMA bulkhead jumper, about 200 mm" : "SMA bulkhead jumper, about 150 mm", "RTL-SDR: bulkhead jack with nut and washer, to an SMA plug"),
-                    Tuple.Create(c.RtlCount >= 1 ? Math.Max(0, (int)c.SmaPerRtl - 1) : 0, "SMA bulkhead adapter, female both ends", "RTL-SDR's EXT hole: an outside antenna's coax joins it at the back"),
                     Tuple.Create(c.RtlCount >= 1 && c.SdrPortsFront >= 1 ? 1 : 0, "USB-A extension lead", "RTL-SDR"),
-                    Tuple.Create((int)(c.SdrCount * c.ExtPerSdr), "SMA bulkhead adapter, female both ends", "PlutoSkys' EXT holes, for outside antennas"),
-                    Tuple.Create((int)(c.SdrCount * c.ExtPerSdr), "SMA lead, male both ends, 100 to 150 mm", "EXT to a PlutoSky's TX or RX, at the front"),
+                    Tuple.Create(ext, "SMA bulkhead adapter, female both ends", "The EXT holes, with nut and washer: an outside antenna's coax joins one at the back"),
+                    Tuple.Create(ext, "SMA lead, male both ends, 100 to 150 mm", "EXT to TX or RX, at the front"),
                     Tuple.Create(c.LeadClips.Trim().Length > 0 ? 1 : 0, "Network lead, 0.5 m", "XGS port 1 (LAN) to switch port 1, through the left LEAD_CLIPs"),
-                    Tuple.Create(HasPsu(c) ? 2 : 0, "Hook-and-loop strap, 20 mm", "XGS power supply on XGS_PSU_TRAY"),
+                    Tuple.Create(straps + (HasPsu(c) ? 2 : 0), "Hook-and-loop strap, 20 mm",
+                        "Under 2.5 mm thick: " + string.Join(", ", new[] { straps > 0 ? straps + " for the SDR sled" : "", HasPsu(c) ? "2 for the XGS power supply" : "" }.Where(t => t.Length > 0))),
                     Tuple.Create(c.PiCluster >= 1 && c.SdrPortsFront < 1 ? (int)c.SdrCount : 0, "RJ45 keystone coupler", "PI_KEYSTONE_2, with a short Ethernet lead to each PlutoSky"),
                     Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", c.PiCluster >= 1 ? "Pis on their snap-in mounts" : "Pis on their sleds"),
                 }.Where(h => h.Item1 > 0).ToList();
@@ -566,6 +570,28 @@ namespace RackBuilder
                     Tuple.Create(c.RtlCount >= 1 && c.SdrPortsFront >= 1 ? 1 : 0, "USB-A extension lead", "RTL-SDR"),
                 Tuple.Create(4 * (int)c.PiCount, "M2.5 x 6 screw", "Pis on their sleds"),
             }.Where(h => h.Item1 > 0).ToList();
+        }
+
+        // KWS frame: (M5 x 10 in our panels, M5 x 16 under a clip, of those the CABLE_CLIPs). A LEAD_CLIP on a KWS panel, such as the
+        // Pi cluster's, takes an M5 x 16 in place of KWS's own screw; KWS's other panel screws are in its own list.
+        static Tuple<int, int, int> PanelScrews(Cfg c)
+        {
+            var ours = new List<Tuple<int, int>> { Tuple.Create((int)c.XgsU, 2) };
+            if (c.SdrCount >= 1) ours.Add(Tuple.Create((int)c.SdrU, 1));
+            if (c.PiCluster < 1) ours.Add(Tuple.Create((int)c.PiU, 2));
+            if (c.SwitchBayU >= 1) ours.Add(Tuple.Create((int)c.SwitchBayU, 1));
+            if (c.BlankU >= 1) ours.Add(Tuple.Create((int)c.BlankU, 1));
+            if (c.FanU >= 1) ours.Add(Tuple.Create((int)c.FanU, 1));
+            var holes = new HashSet<string>();
+            foreach (var o in ours)
+                for (int k = 0; k < o.Item2; k++)
+                    foreach (string side in new[] { "L", "R" })
+                        foreach (string tb in new[] { "T", "B" }) holes.Add(side + (o.Item1 + k) + tb);
+            var clips = new HashSet<string>();
+            foreach (var side in new[] { Tuple.Create("L", c.LeadClips), Tuple.Create("R", c.WanClips) })
+                foreach (string t in Names(side.Item2.ToUpperInvariant()).Where(q => q.Length > 0)) clips.Add(side.Item1 + t);
+            int rear = c.ClipUs.Trim().Length > 0 ? Names(c.ClipUs).Count(q => q.Length > 0) : 0;
+            return Tuple.Create(holes.Count(h => !clips.Contains(h)), clips.Count + rear, rear);
         }
 
         // ---------------------------------------------------------------- frame
@@ -924,7 +950,7 @@ namespace RackBuilder
         // Width of the port window in SWITCH_SHELF_1U: nearly the whole rail opening.
         public static double BayWindowW(Cfg c) { return c.RailOpening - 1.2 - 2 * c.FlangeT - 2; }
         // Honeycomb side plate, 3U: KWS's plain side plate with a hex grid. Drawn standing in the right-hand slot (YZ plane);
-        // a half turn puts the same part in the left one. Three per side for 9U.
+        // a half turn puts the same part in the left one. RackU / 3 per side: two for 6U.
         static PartDef SideHoneyPlate(Cfg c)
         {
             var p = new PartDef { Name = "SIDE_HONEY_3U", Description = "Honeycomb side plate, 3U (slides into the KWS leg slots)",
