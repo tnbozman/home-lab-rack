@@ -219,7 +219,7 @@ namespace RackBuilder
         public double DockBoreD = 10, DockBoreH = 5.5, DockInsertDepth = 10, DockBeamScrew = 16, ClampScrew = 30, ClampStrapT = 6;
         public double Laptops = 2, PodT = 24, PodInnerX = 98, LaptopGap = 8, LaptopSlotW = 26, LaptopSlotD = 18;
         public double LipH = 16, LipT = 4, KwsFootDrop = 34, FootBarH = 12, ClampX = 110;
-        public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 13.5" (check)
+        public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 1 (13.5" only; 13-22.8 mm thick, hinge end)
         public double KwsW = 288;              // KWS frame outside width
         public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
         public double KwsRailT = 8, KwsRailW = 16;   // the legs are L-shaped: the rail with the screw holes is this thick, and this wide from the opening
