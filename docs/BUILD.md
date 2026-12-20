@@ -54,7 +54,7 @@ Check your SMA threads are 1/4-36 (6.35 mm): the holes are 6.6 mm.
 | 120 mm fan, slow, with screws and a way to power it | 1 | Top |
 | 40 x 10 mm fan | 2 | PlutoSky case lids, if yours don't have them |
 | Hook-and-loop strap, 20 mm wide, under 2.5 mm thick | 5 lengths | 3 for the SDRs, 2 for the firewall's power supply |
-| PETG | about 5 kg | Our parts are 1.8 litres and the KWS frame 1.6 litres: 4.3 kg if printed solid, less with infill. The Pi cluster and fan plate are extra |
+| PETG | about 5 kg | Our parts are 1.9 litres and the KWS frame 1.6 litres: 4.5 kg if printed solid, less with infill. The Pi cluster and fan plate are extra |
 
 ### Tools
 
@@ -125,7 +125,7 @@ Only Stages 3, 4 and 7 have a fixed order, because the top closes the rack. The 
 | Brim | 4 mm, outer only, on the shelves | They stand 230 mm tall on a narrow face. Wider doesn't fit diagonally on the bed |
 | Plate | Textured PEI, 70 °C | PETG sticks well and lets go when it cools. Never print PETG on smooth PEI without glue |
 
-**Before you print.** Dry PETG at 65 °C for 8 hours (or the AMS heater, longer), since damp PETG strings and is weaker. Keep the door closed and the top on for the tall shelves, so draughts don't lift the corners. Slice each plate and look at its preview before you print it. Plate names match the stages above, so print in that order. About 2.1 kg of PETG and 67 hours in all for our default parts.
+**Before you print.** Dry PETG at 65 °C for 8 hours (or the AMS heater, longer), since damp PETG strings and is weaker. Keep the door closed and the top on for the tall shelves, so draughts don't lift the corners. Slice each plate and look at its preview before you print it. Plate names match the stages above, so print in that order. About 2.2 kg of PETG and 86 hours in all for our default parts.
 
 **After a geometry change,** run RackBuilder again: the checks reject a part that won't fit the bed on its print face, and the run says which parts have overhangs without supports. A part's print face, brim, supports and stage are in `src/Parts.cs` (`PrintFace`, `PrintBrim`, `PrintSupport`, `PrintStage`), and the settings in the table are options (`--PrintWalls`, `--PrintInfill`, `--PetgTemp`, `--BrimW` and the rest in `src/Cfg.cs`).
 
@@ -141,7 +141,7 @@ Only Stages 3, 4 and 7 have a fixed order, because the top closes the rack. The 
 2. Turn the `DOCK_BEAM`s upside down. Fit 4 inserts from **underneath**, in the wider holes nearer the middle, until each one stops against the shoulder inside.
 3. Stand the walls up with their ledges facing each other. Lay a beam across the front and one across the back, recessed holes upward and at the ends. The smaller holes go toward the middle of the dock.
 4. Join them with 4 **M5 x 16**. The heads must sit below the surface, because the rack's feet stand on them.
-5. Slide two `DOCK_FLOOR`s into each slot, smooth face up, and drop their lips onto the ledges between the end stops.
+5. Slide two `DOCK_FLOOR`s into each slot, flat face up (the thicker middle hangs below the lips), and drop their lips onto the ledges between the end stops.
 6. Check each laptop slides in and out. Then leave them out until the end.
 
 ### Stage 2: the bottom of the KWS frame
