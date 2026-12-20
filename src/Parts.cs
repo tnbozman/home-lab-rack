@@ -1063,10 +1063,10 @@ namespace RackBuilder
             return p;
         }
 
-        // Laptop dock under the rack. Heights from the floor: ledge, slot, ledge, slot, wall top, beams; the rack's feet
+        // Laptop dock under the rack. Heights from the floor: air gap, ledge, slot, ledge, slot, wall top, beams; the rack's feet
         // stand on the beams. DockIn: inside half-width (the wider laptop plus clearance).
         static double DockIn(Cfg c) { return Math.Max(c.XpsH, c.SbH) / 2 + c.DockClr; }
-        static double DockWallH(Cfg c) { return 2 * (c.DockLedge + c.DockSlotH) + c.DockLedge; }
+        static double DockWallH(Cfg c) { return c.DockFoot + 2 * (c.DockLedge + c.DockSlotH) + c.DockLedge; }
         static double DockFloor(Cfg c) { return PodTop(c) - c.DockBeamT - DockWallH(c); }
         static readonly double[] DockBeamZ = { -27, -233 };
 
@@ -1078,7 +1078,7 @@ namespace RackBuilder
                                   PrintFace = "+x", PrintDiagonal = true, PrintStage = 1 };
             double y0 = DockFloor(c), xi = DockIn(c), xo = xi + c.DockWallT, d = c.KwsD, h = DockWallH(c);
             p.Boss(T, y0, y0 + h, Loop.ChamferRect(xi, 0, xo, -d, 2));
-            foreach (double ly in new[] { 0.0, c.DockLedge + c.DockSlotH })
+            foreach (double ly in new[] { c.DockFoot, c.DockFoot + c.DockLedge + c.DockSlotH })
             {
                 // half the ledge carries the floor plates' lips; a full-height stop at each end keeps the plates in
                 p.Boss(T, y0 + ly, y0 + ly + c.DockLedge / 2, Loop.Rect(xi - c.DockLedgeW, 0, xi + 0.01, -d));
@@ -1092,19 +1092,21 @@ namespace RackBuilder
             return p;
         }
 
-        // Solid floor of a laptop slot, in two halves so it fits the bed. Its lips rest on the walls' ledges, its top level with
-        // their end stops. The bottom slot's pair also lies on the desk.
+        // Vented floor of a laptop slot, in two halves so it fits the bed. Its lips rest on the walls' ledges, its top level with
+        // their end stops; the thicker middle hangs below them. The bottom pair stands DockFoot - (DockPlateT - DockLedge) off the desk.
         static PartDef DockPlate(Cfg c)
         {
-            var p = new PartDef { Name = "DOCK_FLOOR", Description = "Laptop dock solid floor, half a slot", Material = "PETG", Color = "#3d4752",
+            var p = new PartDef { Name = "DOCK_FLOOR", Description = "Laptop dock vented floor, half a slot", Material = "PETG", Color = "#3d4752",
                                   PrintNote = "Top face down; no supports", PrintFace = "+y", PrintStage = 1 };
             double g = c.DockPlateClr, xi = DockIn(c), len = (c.KwsD - 2 * c.DockStop - 3 * g) / 2, t = c.DockLedge;
-            p.Boss(T, 0, t, Loop.Rect(-(xi - c.DockLedgeW - g), -len / 2, xi - c.DockLedgeW - g, len / 2));
+            double xc = xi - c.DockLedgeW - g, vb = c.DockVentBorder;
+            p.Boss(T, t - c.DockPlateT, t, Loop.Rect(-xc, -len / 2, xc, len / 2));
+            p.CutOut(T, t - c.DockPlateT - 1, t + 1, HexGrid(c, -xc + vb, -len / 2 + vb, xc - vb, len / 2 - vb).ToArray());
             foreach (int s in new[] { -1, 1 })
                 p.Boss(T, t / 2, t, Loop.Rect(s * (xi - c.DockLedgeW - g - 0.01), -len / 2, s * (xi - g), len / 2));
             for (int slot = 0; slot < 2; slot++)
                 foreach (int s in new[] { 1, -1 })
-                    p.Instances.Add(new[] { 0, DockFloor(c) + slot * (c.DockLedge + c.DockSlotH), -c.KwsD / 2 + s * (len + g) / 2, 0 });
+                    p.Instances.Add(new[] { 0, DockFloor(c) + c.DockFoot + slot * (c.DockLedge + c.DockSlotH), -c.KwsD / 2 + s * (len + g) / 2, 0 });
             return p;
         }
 
@@ -1135,7 +1137,7 @@ namespace RackBuilder
             double l = xps ? c.XpsL : c.SbL, w = xps ? c.XpsH : c.SbH, t = xps ? c.XpsT : c.SbT;
             var p = new PartDef { Name = xps ? "REF_XPS15_9500" : "REF_SURFACE_BOOK", Description = (xps ? "Dell XPS 15 9500" : "Surface Book") + " closed (reference only)",
                                   Printed = false, Material = "-", Color = "#9aa3ab" };
-            double y = DockFloor(c) + c.DockLedge + slot * (c.DockLedge + c.DockSlotH);
+            double y = DockFloor(c) + c.DockFoot + c.DockLedge + slot * (c.DockLedge + c.DockSlotH);
             p.Boss(T, y, y + t, Loop.ChamferRect(-w / 2, l / 2, w / 2, -l / 2, 4));
             p.At = new[] { 0, 0, -c.KwsD / 2 };
             return p;

@@ -50,7 +50,7 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | `CABLE_CLIP` | optional (`--ClipUs 3`) | J-hook on a rear-leg insert, for leads that run down the back | PETG, on its side |
 | `LEAD_CLIP` | 6 (`--LeadClips` left, `--WanClips` right, both `3T,4T,5B`) | Open channel beside the panels for two network leads, its tab under a panel screw; turned over it fits the right leg. Those screws are M5 x 16 | PETG, on its side |
 | `DOCK_SIDE` | 2 | Laptop dock under the rack (default, `--Laptops 2`): side walls with two ledges each for the floors, so two closed laptops lie flat, long side front to back (XPS 15 9500 below, Surface Book above), ends sticking out about 42 mm front and back | PETG, outer face down, diagonal on the bed |
-| `DOCK_FLOOR` | 4 | Solid floor of a laptop slot, two halves per slot. Its lips drop onto the walls' ledges, between the end stops | PETG, top face down |
+| `DOCK_FLOOR` | 4 | Hex-vented floor of a laptop slot, two halves per slot, 8 mm thick. Its lips drop onto the walls' ledges, between the end stops. The bottom pair stands 8 mm off the desk | PETG, top face down |
 | `DOCK_BEAM` | 2 | Across the walls' tops under each KWS foot; recessed M5 x 16 into inserts in the walls' tops, and an insert under each foot clamp, set from below against a shoulder | PETG, top down, diagonal |
 | `LAPTOP_POD` | 2 (with `--Laptops 1`) | Alternative: upright laptop slots beside the rack instead of the dock | PETG, diagonal |
 | `FOOT_CLAMP` | 4 | Strap over a KWS foot bar with a heel on the dock beam (or pod); one M5 x 30 into the insert under it (M5 x 25 on a pod) | PETG, strap down |
@@ -59,6 +59,8 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 | `BLANK_1U`, `INTAKE_VENT_1U` | optional | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
 | `REF_*` | - | Plain blocks of the devices, and the XGS antennas (`--XgsAntennaUp 0` points them straight out), for clearance checks only | Not printed |
 | KWS parts | - | From `kws/layout.csv` | Print from their MakerWorld project |
+
+**Running the laptops closed.** Both laptops can run closed in the dock for long periods. The XPS draws air in underneath and blows it out at the hinge. Air reaches its underside through the floor's hex vents, from the gap under the bottom floor, which is fed by the walls' vents and the open ends. Its hinge exhaust goes out through the wall's vents, 3 mm away. The Surface Book's top slot is open above, under the vented switch shelf. Leave the walls' vents clear (`--DockFoot`, `--DockPlateT` and `--DockSlotH` set the gaps).
 
 **Putting the dock on.** Screw the beams to the walls first: the KWS feet cover those screws. Stand the empty frame on the beams and fit the foot clamps, then the switch shelf, which leaves too little room above the clamps for their screws. Take the laptops out before lifting the rack: nothing stops them sliding out.
 

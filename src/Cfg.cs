@@ -213,7 +213,11 @@ namespace RackBuilder
         // closed, long side front to back (ends stick out ~42 mm front and back), and two beams on top carry the KWS feet.
         // 1 = upright pods beside the rack instead. FOOT_CLAMPs bolt the feet down either way.
         public double DockSlotH = 27, DockLedge = 4, DockLedgeW = 8, DockWallT = 14, DockBeamT = 12, DockBeamW = 50, DockClr = 2;
-        public double DockStop = 4, DockPlateClr = 0.3;   // solid floor plates: they drop between stops at the ends of the ledges
+        public double DockStop = 4, DockPlateClr = 0.3;   // floor plates: they drop between stops at the ends of the ledges
+        // The laptops run closed: the XPS draws air in underneath, so the floor plates are hex-vented and the bottom one stands
+        // DockFoot above the desk (air comes in through the walls' vents and the open ends). DockPlateT: plate thickness; it hangs
+        // DockPlateT - DockLedge below its ledges, for stiffness. DockVentBorder: solid edge round the plate's vents.
+        public double DockFoot = 12, DockPlateT = 8, DockVentBorder = 8;
         // Dock screws, M5 socket head: recess for the head in the beam (it ends up under the KWS foot), depth of the inserts in the
         // walls' tops, and the screw lengths. The clamps' inserts go into the beam from below, against a shoulder.
         public double DockBoreD = 10, DockBoreH = 5.5, DockInsertDepth = 10, DockBeamScrew = 16, ClampScrew = 30, ClampStrapT = 6;

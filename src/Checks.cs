@@ -175,6 +175,11 @@ namespace RackBuilder
                     need(c.DockBoreH >= 5.2 && c.DockBoreD >= 9.5 && c.DockWallT - c.DockBoreD >= 3.9, "The recess in DOCK_BEAM must take an M5 socket head (8.5 x 5) and leave 2 mm of beam outside it.");
                     need(c.DockBeamT - c.DockBoreH >= 5, "Under 5 mm of beam below the screw head. Raise --DockBeamT.");
                     need(c.DockWallT - c.InsertHoleD >= 6, "Under 3 mm of wall beside the inserts in DOCK_SIDE. Raise --DockWallT.");
+                    // The laptops run closed: room above each, and air under the bottom floor for the XPS's intake.
+                    double hang = c.DockPlateT - c.DockLedge;
+                    need(hang >= 0 && c.DockFoot - hang >= 5, "Under 5 mm of air under the dock's bottom floor. Raise --DockFoot or lower --DockPlateT.");
+                    need(c.DockSlotH - hang - c.XpsT >= 3, "Under 3 mm above the XPS in the bottom dock slot (the floor above hangs into it). Raise --DockSlotH.");
+                    need(c.DockSlotH - c.SbT >= 3, "Under 3 mm above the Surface Book in the top dock slot. Raise --DockSlotH.");
                 }
                 // The CS101-8 on SWITCH_SHELF_1U, behind the front legs: it must fit between the side connectors,
                 // leave panel above its window, and its ports must show through that window.
