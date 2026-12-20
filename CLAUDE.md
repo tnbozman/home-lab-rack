@@ -38,6 +38,7 @@ dotnet build RackBuilder.csproj -c Release
 | `src/Checks.cs` | Design checks; any problem stops the build |
 | `src/Library.cs` | KWS files placed by `kws/layout.csv` |
 | `src/ScadWriter.cs`, `src/SwBuilder.cs` | The two outputs, both from the same `Op`s |
+| `src/BambuProject.cs`, `src/Mesh.cs` | `RackParts.3mf` for Bambu Studio from the exported STLs (end of a SOLIDWORKS run, or `--bambu`) |
 
 Both projects compile the same `src/*.cs`. The Preview build defines `NO_SW`, so SOLIDWORKS code stays inside `#if !NO_SW`.
 
@@ -49,6 +50,7 @@ Conventions:
 - Put dimensions in `Cfg`, not in `Parts`. A new part goes in `Parts.Build`, with a check for whatever could make it not fit.
 - Bosses overlap what they join by 0.01 mm, and cuts run 1 mm past the surface, so each part stays one solid.
 - `REF_*` parts are device blocks for clearance: `Printed = false`, no STL.
+- Each printed part sets `PrintFace` (and `PrintStage`, `PrintBrim`, `PrintSupport`, `PrintDiagonal` as needed); `Checks` fits it on the bed that way. The Bambu project keeps only the settings that differ from Bambu's system presets and names those presets in `inherits_group`, so Bambu Studio fills in the rest. Never add KWS-derived meshes (`PI_KEYSTONE_2`) to anything committed; the 3MF is under `out/`.
 
 ## SwBuilder pitfalls
 

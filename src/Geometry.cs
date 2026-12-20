@@ -139,6 +139,13 @@ namespace RackBuilder
         public string Name = "", Description = "", Material = "PETG";
         public bool Printed = true;            // false: a reference block (a device), not exported for printing
         public string PrintNote = "";          // orientation and supports
+        // How it goes on the bed, for the Bambu Studio project (BambuProject.cs). PrintFace is the face that lies on the bed:
+        // "-y" bottom, "+y" top, "+z" front, "-z" back, "-x" left, "+x" right (an imported part: in its file's axes).
+        public string PrintFace;
+        public bool PrintDiagonal;             // may lie at 45 degrees when it won't fit straight
+        public bool PrintBrim;                 // tall on a small footprint: a brim
+        public bool PrintSupport;              // has flat overhangs that need supports (PETG, with a PLA interface)
+        public int PrintStage = 9;             // the docs/BUILD.md stage that first needs it: a stage's parts share plates
         public List<Op> Ops = new List<Op>();
         public double[] At = { 0, 0, 0 };      // where the part's origin sits in the assembly
         // Instances in the assembly: { x, y, z, turn } each, turn = 1 for a half turn about the vertical axis.

@@ -15,16 +15,21 @@ namespace RackBuilder
             var bad = new List<string>();
             Action<bool, string> need = (ok, msg) => { if (!ok) bad.Add(msg); };
 
-            // Every printed part fits the bed in some orientation (1 mm margin). Long thin bars may lie diagonally.
-            var bed = new[] { c.BedX, c.BedY, c.BedZ }.OrderBy(v => v).ToArray();
+            // Every printed part fits the bed on the face it prints on (PrintFace), with its brim: straight, or at 45 degrees
+            // if it may lie diagonally. Its height is under the printer's limit.
             foreach (var p in parts.Where(p => p.Printed))
             {
-                var s = p.Size().OrderBy(v => v).ToArray();
-                bool flat = s[0] <= bed[0] - 1 && s[1] <= bed[1] - 1 && s[2] <= bed[2] - 1;
-                bool diag = s[0] <= bed[2] - 1 && (s[1] + s[2]) / Math.Sqrt(2) <= Math.Min(c.BedX, c.BedY) - 1;
-                need(flat || diag, string.Format(
-                    "{0} is {1:F0} x {2:F0} x {3:F0} mm and doesn't fit the {4:F0} x {5:F0} x {6:F0} mm bed.",
-                    p.Name, s[2], s[1], s[0], bed[2], bed[1], bed[0]));
+                if (p.PrintFace == null || p.PrintFace.Length != 2 || "+-".IndexOf(p.PrintFace[0]) < 0 || "xyz".IndexOf(p.PrintFace[1]) < 0)
+                { bad.Add(p.Name + " has no PrintFace: say which face goes on the bed (-x +x -y +y -z +z)."); continue; }
+                var s = p.Size();
+                int a = "xyz".IndexOf(p.PrintFace[1]);
+                double brim = p.PrintBrim ? 2 * c.BrimW : 0, h = s[a];
+                var f = Enumerable.Range(0, 3).Where(k => k != a).Select(k => s[k] + brim).OrderBy(v => v).ToArray();
+                bool flat = f[0] <= Math.Min(c.BedX, c.BedY) - 1 && f[1] <= Math.Max(c.BedX, c.BedY) - 1;
+                bool diag = p.PrintDiagonal && (f[0] + f[1]) / Math.Sqrt(2) <= Math.Min(c.BedX, c.BedY) - 1;
+                need((flat || diag) && h <= c.PrintH, string.Format(
+                    "{0} on its {1} face is {2:F0} x {3:F0} mm on the bed{4} and {5:F0} mm tall: the bed is {6:F0} x {7:F0} mm and {8:F0} mm tall.",
+                    p.Name, p.PrintFace, f[1], f[0], brim > 0 ? " with its brim" : "", h, c.BedX, c.BedY, c.PrintH));
             }
 
             // An operation with no loops is a mistake in Parts.cs: OpenSCAD ignores it, SOLIDWORKS discards the empty sketch.
@@ -170,6 +175,11 @@ namespace RackBuilder
                     need(c.DockBoreH >= 5.2 && c.DockBoreD >= 9.5 && c.DockWallT - c.DockBoreD >= 3.9, "The recess in DOCK_BEAM must take an M5 socket head (8.5 x 5) and leave 2 mm of beam outside it.");
                     need(c.DockBeamT - c.DockBoreH >= 5, "Under 5 mm of beam below the screw head. Raise --DockBeamT.");
                     need(c.DockWallT - c.InsertHoleD >= 6, "Under 3 mm of wall beside the inserts in DOCK_SIDE. Raise --DockWallT.");
+                    // The laptops run closed: room above each, and air under the bottom floor for the XPS's intake.
+                    double hang = c.DockPlateT - c.DockLedge;
+                    need(hang >= 0 && c.DockFoot - hang >= 5, "Under 5 mm of air under the dock's bottom floor. Raise --DockFoot or lower --DockPlateT.");
+                    need(c.DockSlotH - hang - c.XpsT >= 3, "Under 3 mm above the XPS in the bottom dock slot (the floor above hangs into it). Raise --DockSlotH.");
+                    need(c.DockSlotH - c.SbT >= 3, "Under 3 mm above the Surface Book in the top dock slot. Raise --DockSlotH.");
                 }
                 // The CS101-8 on SWITCH_SHELF_1U, behind the front legs: it must fit between the side connectors,
                 // leave panel above its window, and its ports must show through that window.

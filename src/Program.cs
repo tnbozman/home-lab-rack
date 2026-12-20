@@ -2,9 +2,10 @@
 // and CS101-8, drawn in SOLIDWORKS from C# (the same pipeline as pine-tree's TreeBuilder).
 //
 // Usage: start SOLIDWORKS first, then
-//   RackBuilder.exe [outputFolder] [--<any Cfg field> value] [--preview] [--scad]
+//   RackBuilder.exe [outputFolder] [--<any Cfg field> value] [--preview] [--scad] [--bambu]
 //   --preview  print the parameters, part sizes and checks, then stop (no SOLIDWORKS needed)
 //   --scad     also write OpenSCAD files of every part and the assembly to <outputFolder>\scad
+//   --bambu    write the Bambu Studio project RackParts.3mf from the STLs already in <outputFolder> (a full build always does)
 // The Preview build (RackBuilder.Preview.csproj) runs anywhere with .NET 10 and has no SOLIDWORKS code.
 using System;
 using System.Collections.Generic;
@@ -34,6 +35,7 @@ namespace RackBuilder
                 Console.WriteLine("Checks passed.");
 
                 if (cfg.Scad) ScadWriter.Write(parts, Path.Combine(dir, "scad"));
+                if (cfg.Bambu) BambuProject.Write(cfg, parts, dir);
                 if (cfg.Preview) { Console.WriteLine("Preview only: SOLIDWORKS not used."); return 0; }
 #if NO_SW
                 Console.WriteLine("This is the Preview build, without SOLIDWORKS. Use --preview or --scad, or build RackBuilder.csproj on Windows.");

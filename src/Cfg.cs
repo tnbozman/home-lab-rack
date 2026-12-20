@@ -60,6 +60,23 @@ namespace RackBuilder
 
         // ---- Printer: Bambu P1S
         public double BedX = 256, BedY = 256, BedZ = 256;
+        public double PrintH = 250;            // tallest print Bambu Studio allows on the P1S
+        public double BedSkipX = 18, BedSkipY = 28;   // front-left corner of the bed that Bambu Studio keeps clear
+        // RackParts.3mf, the Bambu Studio project (BambuProject.cs). Presets by their names in Bambu Studio; it takes every
+        // setting from them except these. PETG HF fits most PETG; for another brand pick its preset in Bambu Studio.
+        public string BambuPrinter = "Bambu Lab P1S 0.4 nozzle";
+        public string BambuProcess = "0.20mm Strength @BBL X1C";            // Bambu's strength profile, which the P1S uses too
+        public string BambuPetg = "Bambu PETG HF @BBL P1S 0.4 nozzle";
+        public string BambuInterface = "Bambu PLA Basic @BBL P1S 0.4 nozzle";   // support interface; "Bambu Support For PLA/PETG @BBL X1C" also works
+        public string BambuPlate = "Textured PEI Plate";
+        public string PetgColour = "#3D4752", InterfaceColour = "#FFFFFF";
+        public double PlateMargin = 0.5, PlateGap = 3;   // parts from the bed's edges and from each other
+        public double TowerFromCorner = 60;    // prime tower on a plate with supports: its front-left corner, from the back-right corner of the bed
+        public double BrimW = 4;               // brim on the tall shelves: wider and the XGS shelf no longer fits the bed at 45 degrees
+        public double PrintWalls = 6, PrintInfill = 30;  // walls, and gyroid infill in percent
+        public double PetgTemp = 255, PetgTempFirst = 240;   // nozzle, deg C: hotter than Bambu's 245 for stronger layers
+        public double PetgFanMin = 10, PetgFanMax = 30;      // part fan, percent: less than Bambu's 20 to 40, for the same reason
+        public double PetgFlow = 16;           // maximum volumetric speed, mm3/s (Bambu: 21)
 
         // ---- Devices (Sophos operating instructions)
         public double XgsW = 200, XgsD = 180, XgsH = 44;      // XGS 88w
@@ -178,7 +195,7 @@ namespace RackBuilder
         public double FanU = 0;                // 1U intake panel; 0 = none (on KWS the switch shelf's vented floor takes in air)
         public double SwitchBayU = 6;          // KWS: the CS101-8 on SWITCH_SHELF_1U, the bottom U
 
-        public bool Preview, Scad;
+        public bool Preview, Scad, Bambu;
 
         // ---- Frame. 0 (default): the KWS Rack v2 frame and accessories, placed from your own files by
         // kws/layout.csv (--KwsDir, --KwsLayout). 1: RackBuilder's own printed frame (see Parts.cs).
@@ -196,13 +213,17 @@ namespace RackBuilder
         // closed, long side front to back (ends stick out ~42 mm front and back), and two beams on top carry the KWS feet.
         // 1 = upright pods beside the rack instead. FOOT_CLAMPs bolt the feet down either way.
         public double DockSlotH = 27, DockLedge = 4, DockLedgeW = 8, DockWallT = 14, DockBeamT = 12, DockBeamW = 50, DockClr = 2;
-        public double DockStop = 4, DockPlateClr = 0.3;   // solid floor plates: they drop between stops at the ends of the ledges
+        public double DockStop = 4, DockPlateClr = 0.3;   // floor plates: they drop between stops at the ends of the ledges
+        // The laptops run closed: the XPS draws air in underneath, so the floor plates are hex-vented and the bottom one stands
+        // DockFoot above the desk (air comes in through the walls' vents and the open ends). DockPlateT: plate thickness; it hangs
+        // DockPlateT - DockLedge below its ledges, for stiffness. DockVentBorder: solid edge round the plate's vents.
+        public double DockFoot = 12, DockPlateT = 8, DockVentBorder = 8;
         // Dock screws, M5 socket head: recess for the head in the beam (it ends up under the KWS foot), depth of the inserts in the
         // walls' tops, and the screw lengths. The clamps' inserts go into the beam from below, against a shoulder.
         public double DockBoreD = 10, DockBoreH = 5.5, DockInsertDepth = 10, DockBeamScrew = 16, ClampScrew = 30, ClampStrapT = 6;
         public double Laptops = 2, PodT = 24, PodInnerX = 98, LaptopGap = 8, LaptopSlotW = 26, LaptopSlotD = 18;
         public double LipH = 16, LipT = 4, KwsFootDrop = 34, FootBarH = 12, ClampX = 110;
-        public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 13.5" (check)
+        public double XpsL = 344.7, XpsH = 230.1, XpsT = 18, SbL = 312, SbH = 232, SbT = 23;   // Dell XPS 15 9500, Surface Book 1 (13.5" only; 13-22.8 mm thick, hinge end)
         public double KwsW = 288;              // KWS frame outside width
         public double KwsLegW = 32.9, KwsLegD = 34;  // leg section: x from the 10-inch opening outward, z
         public double KwsRailT = 8, KwsRailW = 16;   // the legs are L-shaped: the rail with the screw holes is this thick, and this wide from the opening
@@ -234,6 +255,7 @@ namespace RackBuilder
                 if (!a.StartsWith("--")) { dir = a; continue; }
                 if (a.Equals("--preview", StringComparison.OrdinalIgnoreCase)) { Preview = true; continue; }
                 if (a.Equals("--scad", StringComparison.OrdinalIgnoreCase)) { Scad = true; continue; }
+                if (a.Equals("--bambu", StringComparison.OrdinalIgnoreCase)) { Bambu = true; continue; }
                 string name = a.Substring(2), val;
                 int eq = name.IndexOf('=');
                 if (eq >= 0) { val = name.Substring(eq + 1); name = name.Substring(0, eq); }
@@ -244,7 +266,7 @@ namespace RackBuilder
                 var f = typeof(Cfg).GetField(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase);
                 if (f != null && f.FieldType == typeof(string)) { f.SetValue(this, val); continue; }
                 if (f == null || f.FieldType != typeof(double))
-                    throw new ArgumentException("Unknown option " + a + ". Options: --preview, --scad, " +
+                    throw new ArgumentException("Unknown option " + a + ". Options: --preview, --scad, --bambu, " +
                         string.Join(", ", Doubles().Select(x => "--" + x.Name)));
                 f.SetValue(this, double.Parse(val, CultureInfo.InvariantCulture));
             }

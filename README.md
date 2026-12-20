@@ -41,24 +41,26 @@ RackBuilder's own printed frame is still in the code, but it is off by default. 
 
 | Part | Qty | What it is | Print |
 | --- | --- | --- | --- |
-| `SDR_SLED_1U` | 1 | Tray with a pocket for each SDR, held by a hook-and-loop strap; windows for the PlutoSkys' ports and the RTL-SDR's USB plug; fourteen SMA bulkhead holes with engraved labels | PETG, tray floor down |
+| `SDR_SLED_1U` | 1 | Tray with a pocket for each SDR, held by a hook-and-loop strap; windows for the PlutoSkys' ports and the RTL-SDR's USB plug; fourteen SMA bulkhead holes with engraved labels | PETG, face down, tray standing up |
 | `PI_KEYSTONE_2` | optional (a line in `kws/layout.csv`) | Keystone snap-in for a spare Pi cluster bay: KWS's empty snap-in template with two ports cut into it, so it needs the KWS files and SOLIDWORKS, and its STL must not be shared | PETG, face down |
-| `PI_BLADE_FRAME_2U`, `PI_SLED` | off on KWS | Our own Pi blades; `--PiCluster 0` uses them instead of the KWS snap-in cluster | PETG |
-| `XGS_SHELF_2U` | 1 | The XGS's own shelf: front panel with a window for its ports and antennas; engraved name; hex-vented floor with side lips and a rear stop, rear tabs | PETG, standing on its face |
+| `PI_BLADE_FRAME_2U`, `PI_SLED` | off on KWS | Our own Pi blades; `--PiCluster 0` uses them instead of the KWS snap-in cluster | PETG, standing on the face or grip |
+| `XGS_SHELF_2U` | 1 | The XGS's own shelf: front panel with a window for its ports and antennas; engraved name; hex-vented floor with side lips and a rear stop, rear tabs | PETG, standing on its face, brim, supports under the tabs and stop |
 | `XGS_PSU_TRAY` | 1 | Behind `XGS_SHELF_2U`: carries its floor on to the back of the frame for the XGS's power supply, up to 61 mm deep and 170 mm long, with a lip and strap slots. Its end blocks take the place of two `REAR_SPACER`s, on the same M5 x 40 screws. One piece with the shelf would be too tall to print (`--XgsPsu 0` leaves it out) | PETG, floor down |
 | `SIDE_HONEY_3U` | 4 | Honeycomb side plates, drop-in for KWS's 3U side plates (199 x 131 x 3) | PETG, flat |
 | `CABLE_CLIP` | optional (`--ClipUs 3`) | J-hook on a rear-leg insert, for leads that run down the back | PETG, on its side |
 | `LEAD_CLIP` | 6 (`--LeadClips` left, `--WanClips` right, both `3T,4T,5B`) | Open channel beside the panels for two network leads, its tab under a panel screw; turned over it fits the right leg. Those screws are M5 x 16 | PETG, on its side |
 | `DOCK_SIDE` | 2 | Laptop dock under the rack (default, `--Laptops 2`): side walls with two ledges each for the floors, so two closed laptops lie flat, long side front to back (XPS 15 9500 below, Surface Book above), ends sticking out about 42 mm front and back | PETG, outer face down, diagonal on the bed |
-| `DOCK_FLOOR` | 4 | Solid floor of a laptop slot, two halves per slot. Its lips drop onto the walls' ledges, between the end stops | PETG, top face down |
+| `DOCK_FLOOR` | 4 | Hex-vented floor of a laptop slot, two halves per slot, 8 mm thick. Its lips drop onto the walls' ledges, between the end stops. The bottom pair stands 8 mm off the desk | PETG, top face down |
 | `DOCK_BEAM` | 2 | Across the walls' tops under each KWS foot; recessed M5 x 16 into inserts in the walls' tops, and an insert under each foot clamp, set from below against a shoulder | PETG, top down, diagonal |
 | `LAPTOP_POD` | 2 (with `--Laptops 1`) | Alternative: upright laptop slots beside the rack instead of the dock | PETG, diagonal |
 | `FOOT_CLAMP` | 4 | Strap over a KWS foot bar with a heel on the dock beam (or pod); one M5 x 30 into the insert under it (M5 x 25 on a pod) | PETG, strap down |
-| `SWITCH_SHELF_1U` | 1 | Bottom shelf for the switch: front panel with a window for the ports, vented floor with ribs, rear stop, rear tabs | PETG, standing on its face |
+| `SWITCH_SHELF_1U` | 1 | Bottom shelf for the switch: front panel with a window for the ports, vented floor with ribs, rear stop, rear tabs | PETG, standing on its face, brim, supports under the tabs and stop |
 | `REAR_SPACER` | 2 | 26 mm block between the switch shelf's rear tabs and the rear rail; two M5 x 40 go through it | PETG, on end |
 | `BLANK_1U`, `INTAKE_VENT_1U` | optional | Blank and vented panels (`--Fan40Count 1-4` makes the intake a 40 mm fan panel, louder) | PETG, face down |
 | `REF_*` | - | Plain blocks of the devices, and the XGS antennas (`--XgsAntennaUp 0` points them straight out), for clearance checks only | Not printed |
 | KWS parts | - | From `kws/layout.csv` | Print from their MakerWorld project |
+
+**Running the laptops closed.** Both laptops can run closed in the dock for long periods. The XPS draws air in underneath and blows it out at the hinge. Air reaches its underside through the floor's hex vents, from the gap under the bottom floor, which is fed by the walls' vents and the open ends. Its hinge exhaust goes out through the wall's vents, 3 mm away. The Surface Book's top slot is open above, under the vented switch shelf. Leave the walls' vents clear (`--DockFoot`, `--DockPlateT` and `--DockSlotH` set the gaps).
 
 **Putting the dock on.** Screw the beams to the walls first: the KWS feet cover those screws. Stand the empty frame on the beams and fit the foot clamps, then the switch shelf, which leaves too little room above the clamps for their screws. Take the laptops out before lifting the rack: nothing stops them sliding out.
 
@@ -94,7 +96,7 @@ dotnet build RackBuilder.csproj -c Release
 .\bin\Release\net10.0-windows\RackBuilder.exe D:\Projects\sophos-rack\out
 ```
 
-Each run writes a `.SLDPRT` per part, an `.STL` for each printed part, `SophosRack.SLDASM` with every part at its rack position, and `PrintList.csv`. To build only some parts, without the assembly, add `--Only XGS_SHELF_2U,SWITCH_SHELF_1U`.
+Each run writes a `.SLDPRT` per part, an `.STL` for each printed part, `SophosRack.SLDASM` with every part at its rack position, `PrintList.csv`, and `RackParts.3mf`, a Bambu Studio project of our printed parts on their plates (see [docs/BUILD.md](docs/BUILD.md#printing-on-a-bambu-p1s)). To build only some parts, without the assembly, add `--Only XGS_SHELF_2U,SWITCH_SHELF_1U`.
 
 **Anywhere with the .NET 10 SDK, no SOLIDWORKS:**
 
@@ -102,7 +104,7 @@ Each run writes a `.SLDPRT` per part, an `.STL` for each printed part, `SophosRa
 dotnet run --project preview/RackBuilder.Preview.csproj -c Release -- out --preview --scad
 ```
 
-`--preview` prints the parameters, the part sizes and the checks, then stops. `--scad` also writes each part and the assembly as OpenSCAD files to `out/scad`, so you can look at them or export STLs without SOLIDWORKS.
+`--preview` prints the parameters, the part sizes and the checks, then stops. `--scad` also writes each part and the assembly as OpenSCAD files to `out/scad`, so you can look at them or export STLs without SOLIDWORKS. `--bambu` writes `out/RackParts.3mf` from STLs already in `out/` or `out/scad`.
 
 ## Parameters
 
@@ -130,7 +132,7 @@ Every number is a field in [`src/Cfg.cs`](src/Cfg.cs) and can be overridden with
 | `--PiCount`, `--PiPitch` | 4, 30 | Number of Pis (screw count), and blade spacing with `--PiCluster 0` |
 | `--RackU` | 6 | Rack height in U |
 
-The checks refuse anything that won't fit the P1S bed (256 mm), fans that run into the panel flanges, a switch that won't fit the drawer, a fan or antennas that hit a post or a nut, inserts without enough wall or shoulder, splices, rails or braces that run into other fasteners, or two things in the same U. Long bars like the braces may print diagonally on the bed.
+The checks refuse any part that won't fit the P1S bed (256 mm, with its brim) or height (250 mm) on its print face, fans that run into the panel flanges, a switch that won't fit the drawer, a fan or antennas that hit a post or a nut, inserts without enough wall or shoulder, splices, rails or braces that run into other fasteners, or two things in the same U. Long bars like the braces may print diagonally on the bed.
 
 ## How the code is laid out
 
@@ -143,6 +145,7 @@ The checks refuse anything that won't fit the P1S bed (256 mm), fans that run in
 | `src/Library.cs` | KWS and other library parts: reads `kws/layout.csv`, STL sizes, placement rotations |
 | `src/ScadWriter.cs` | OpenSCAD output from the same operations |
 | `src/SwBuilder.cs` | SOLIDWORKS: sketches, features, STL export, assembly |
+| `src/BambuProject.cs`, `src/Mesh.cs` | The Bambu Studio project: reads the STLs, turns each to its print face, finds overhangs, packs the plates and writes `RackParts.3mf` |
 
 **Differences from TreeBuilder.** Sketches go on three planes instead of only the Front plane. Each point goes through the sketch's `ModelToSketchTransform`, so the code never has to know how SOLIDWORKS orients a Top or Right plane sketch. Each extrude or cut is checked: its faces must sit between the two offsets it asked for. If they don't, it is undone and redone with the direction or offset flag flipped. That handles the direction flags varying by plane, which would otherwise be guesswork.
 
