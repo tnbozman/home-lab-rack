@@ -73,9 +73,9 @@ These sizes are estimates or scaled from drawings. Changing one means re-running
 
 ## 3. Print order
 
-Our STLs are in `out/`. The KWS parts come from their MakerWorld pages. Each stage's prints are all you need for the matching build stage, so you can build while the next batch prints.
+Our parts come ready to print in `out/RackParts.3mf`, a Bambu Studio project: see [Printing on a Bambu P1S](#printing-on-a-bambu-p1s) below. The STLs are in `out/` too. The KWS parts come from their MakerWorld pages. Each stage's prints are all you need for the matching build stage, so you can build while the next batch prints.
 
-Print everything in PETG. For our parts, use the settings KWS's files use: 0.2 mm layers, 6 walls, 25 % infill. None of ours need supports. Keep KWS's own settings for its parts, including supports.
+Print everything in PETG. Only the two shelves need supports, and the project sets them up. Keep KWS's own settings for its parts, including supports.
 
 | Stage | Print | Quantity | How |
 | --- | --- | --- | --- |
@@ -87,11 +87,11 @@ Print everything in PETG. For our parts, use the settings KWS's files use: 0.2 m
 | **2** | KWS `6U-Leg` | 4 | 7 mm insert version |
 | | KWS `base-leg` | 2 | |
 | | KWS `connector-bottom-side` | 2 | |
-| **3** | `SWITCH_SHELF_1U` | 1 | Standing on its front face, 230 mm tall: use a brim |
+| **3** | `SWITCH_SHELF_1U` | 1 | Standing on its front face, diagonal, with a brim and supports under the rear tabs and stop |
 | | `REAR_SPACER` | 2 | On end, holes vertical |
-| **4** | `XGS_SHELF_2U` | 1 | Standing on its front face, 230 mm tall: use a brim |
+| **4** | `XGS_SHELF_2U` | 1 | Standing on its front face, diagonal, with a brim and supports under the rear tabs and stop |
 | | `XGS_PSU_TRAY` | 1 | Floor down |
-| **5** | `SDR_SLED_1U` | 1 | Tray floor down, front panel standing up |
+| **5** | `SDR_SLED_1U` | 1 | Face down, tray standing up. The faceplate reaches below the tray floor, so floor down would need supports under the whole floor |
 | | PlutoSky case | 2 sets | Only if you don't have them |
 | **6** | Pi cluster `front-panel-expandable`, `back-panel`, `shelf-meanwell-pdu` | 1 each | |
 | | Pi cluster `mount-rpi-5`, `handle`, `mount-grill-placeholder` | 4 each | |
@@ -103,6 +103,31 @@ Print everything in PETG. For our parts, use the settings KWS's files use: 0.2 m
 **Don't print** these KWS parts: the heavy-duty base and bottom shelf stoppers (`SWITCH_SHELF_1U` replaces them), `connector-top-flat` (the handles take its place), and any 3U extension parts.
 
 Only Stages 3, 4 and 7 have a fixed order, because the top closes the rack. The SDR shelf and Pi cluster go in from the front, so Stages 5 and 6 can wait until after Stage 7.
+
+### Printing on a Bambu P1S
+
+**Get the project.** A full SOLIDWORKS run writes `out/RackParts.3mf` beside the STLs. Without SOLIDWORKS, export each part's STL from `out/scad` with OpenSCAD and run the preview with `--bambu` to write it from those. Open it in Bambu Studio (2.0 or newer): it has one plate per batch, named by stage, with every part turned to its print face and placed, brims and supports set on the parts that need them, and the prime tower kept clear. It uses Bambu's own system presets, so only the settings below differ from them. KWS and Pi cluster parts are not in it: print those from their MakerWorld pages with their own settings, with the filament switched to PETG.
+
+**Load the AMS.** Slot 1 PETG HF (or Bambu PETG Basic: pick it in the filament list). Slot 2 PLA: it is only the support interface, the layers that touch the part, on the two shelf plates. PLA doesn't bond to PETG, so the supports peel off clean with no gap, which gives a good surface under the tabs. Bambu's Support for PLA/PETG works in slot 2 too. Each shelf takes about 30 g of PLA and about 100 filament changes, which adds 3 to 4 hours.
+
+**Settings in the project, and why:**
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Process | 0.20mm Strength (from Bambu's X1C profile, which the P1S uses) | Thicker walls and infill than Standard |
+| Walls | 6 | Most of the strength is in the walls: screws and inserts sit in them |
+| Top and bottom layers | 5 | Solid faces, no infill showing through |
+| Infill | 30 % gyroid | Strong in every direction, quiet to print, no crossing |
+| Nozzle | 255 °C, 240 °C first layer | Hotter PETG bonds its layers better; cooler first layer sticks without stringing |
+| Part fan | 10 to 30 % | Little cooling gives stronger layer bonds; PETG doesn't need more |
+| Max flow | 16 mm³/s | Slower than the HF preset's limit, for layer bonding in thick walls |
+| Supports | Tree (auto), PETG body, PLA interface, 0 mm top and bottom gap, 3 interface layers | Only the shelves have them; PETG trunks stand firm, PLA lets go of the part |
+| Brim | 4 mm, outer only, on the shelves | They stand 230 mm tall on a narrow face. Wider doesn't fit diagonally on the bed |
+| Plate | Textured PEI, 70 °C | PETG sticks well and lets go when it cools. Never print PETG on smooth PEI without glue |
+
+**Before you print.** Dry PETG at 65 °C for 8 hours (or the AMS heater, longer), since damp PETG strings and is weaker. Keep the door closed and the top on for the tall shelves, so draughts don't lift the corners. Slice each plate and look at its preview before you print it. Plate names match the stages above, so print in that order. About 2.1 kg of PETG and 67 hours in all for our default parts.
+
+**After a geometry change,** run RackBuilder again: the checks reject a part that won't fit the bed on its print face, and the run says which parts have overhangs without supports. A part's print face, brim, supports and stage are in `src/Parts.cs` (`PrintFace`, `PrintBrim`, `PrintSupport`, `PrintStage`), and the settings in the table are options (`--PrintWalls`, `--PrintInfill`, `--PetgTemp`, `--BrimW` and the rest in `src/Cfg.cs`).
 
 ## 4. Build
 

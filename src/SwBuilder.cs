@@ -45,6 +45,8 @@ namespace RackBuilder
                 MakeAssembly(app, parts, paths, Path.Combine(dir, "SophosRack.SLDASM"));
                 WritePrintList(parts, Path.Combine(dir, "PrintList.csv"));
                 built = true;
+                try { BambuProject.Write(cfg, parts, dir); }
+                catch (Exception ex) { Console.WriteLine("WARNING: the Bambu Studio project was not written: " + ex.Message); }
             }
             finally
             {

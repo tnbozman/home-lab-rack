@@ -90,7 +90,7 @@ namespace RackBuilder
         {
             double h = u * c.UnitHeight, g = c.PanelGap / 2, w = c.PanelWidth / 2;
             var p = new PartDef { Name = name, Description = description, Material = "PETG",
-                                  PrintNote = "Face down, flanges up, no supports" };
+                                  PrintNote = "Face down, flanges up, no supports", PrintFace = "+z" };
             p.Boss(F, -c.PanelT, 0, Loop.ChamferRect(-w, g, w, h - g, c.Chamfer));
             double fo = c.RailOpening / 2 - 0.6, fi = fo - c.FlangeT;
             double f0 = Math.Max(g + 2, flangeFrom);
@@ -248,7 +248,9 @@ namespace RackBuilder
         static PartDef SdrSled(Cfg c)
         {
             var p = Panel(c, "SDR_SLED_1U", 1, (int)c.SdrCount + " x PlutoSky R1" + (c.RtlCount >= 1 ? " + RTL-SDR V3" : "") + " SDR sled, 1U");
-            p.PrintNote = "Tray floor down, faceplate standing up; no supports";
+            // Not on the tray floor: the faceplate reaches 1.5 mm below it, so the whole floor would be an overhang.
+            p.PrintNote = "Face down, tray standing up; no supports";
+            p.PrintStage = 5;
             double g = c.PanelGap / 2, fo = c.RailOpening / 2 - 0.6, z0 = -c.PanelT;
             double endS = c.SdrCount >= 1 ? c.SdrL + 2 * c.SdrHeadT : 0, endR = c.RtlCount >= 1 ? RtlBack(c) + c.RtlL : 0;
             double z1 = z0 - Math.Max(endS, endR) - c.SdrClr - c.PocketWallT - 3;
@@ -350,6 +352,7 @@ namespace RackBuilder
         {
             var p = Panel(c, "PI_BLADE_FRAME_2U", 2, (int)c.PiCount + "-slot Pi blade frame, 2U");
             p.PrintNote = "Face down, guides up; no supports";
+            p.PrintStage = 6;
             double fo = c.RailOpening / 2 - 0.6, z0 = -c.PanelT, z1 = -c.PanelT - c.GuideDepth;
             double lo = GuideLowY(c), hi = GuideHighY(c);
             p.Boss(F, z1, z0 + 0.01, Loop.Rect(-fo, lo - c.GuideT, fo, lo));
@@ -371,7 +374,8 @@ namespace RackBuilder
         public static PartDef PiSled(Cfg c)
         {
             var p = new PartDef { Name = "PI_SLED", Description = "Pi sled (print one per Pi)",
-                                  PrintNote = "Plate flat on the bed, standoffs up; no supports" };
+                                  PrintNote = "Standing on its grip, plate upright; no supports", PrintFace = "+z", PrintStage = 6 };
+            // Not flat on the plate: the grip reaches past the plate's back, so the plate would hang over it.
             double h = SledH(c), t = c.SledT / 2;
             p.Boss(R, -t, t, Loop.Rect(-c.SledL, 0, 0, h));
             p.Boss(F, -3, 0, Loop.Rect(-t - c.GripW, c.GuideSlotDepth + 1, t, h - c.GuideSlotDepth - 1));
@@ -412,6 +416,7 @@ namespace RackBuilder
         {
             p.Description = "Keystone snap-in, 2 ports (on KWS's snap-in template)";
             p.Printed = true; p.Material = "PETG"; p.PrintNote = "Face down, like the other snap-ins; no supports";
+            p.PrintFace = "-y"; p.PrintStage = 6;   // file axes: the face is at y = -3
             p.FileBox = new[] { -26.28, -3, 272.31, -0.2, 26.6, 354.39 };
             double hw = (c.KeyW + c.KeyClr) / 2, hh = (c.KeyH + c.KeyClr) / 2, lo = (KeyPlateLo + KeyPlateHi - KeyTunnelH(c)) / 2;
             double back = KeyFace + c.KeyDepth;
@@ -627,7 +632,7 @@ namespace RackBuilder
             string lr = side < 0 ? "L" : "R";
             var p = new PartDef { Name = (end ? "SIDE_END_" : "SIDE_3U_") + lr,
                                   Description = (end ? "End frame side (bottom and top), " : "Skeleton side, one 3U module, ") + (side < 0 ? "left" : "right"),
-                                  PrintNote = "Outer face down; no supports. Then heat-set the M5 inserts" };
+                                  PrintNote = "Outer face down; no supports. Then heat-set the M5 inserts", PrintFace = side < 0 ? "-x" : "+x", PrintStage = 2 };
             // Posts and the top and bottom stringers, the full thickness of the side.
             p.Boss(R, Lo(x0, x1), Hi(x0, x1), Loop.ChamferRect(zFb, 0, zF, H, c.Chamfer));
             p.Boss(R, Lo(x0, x1), Hi(x0, x1), Loop.ChamferRect(zB, 0, zRf, H, c.Chamfer));
@@ -677,7 +682,7 @@ namespace RackBuilder
             double H = c.ModuleH, s = side, xi = s * c.RailOpening / 2, xo = s * c.RailX1, xw = s * (c.RailX1 - c.RailWebT);
             var p = new PartDef { Name = side < 0 ? "RAIL_3U_L" : "RAIL_3U_R",
                                   Description = "Rack rail, 3U, " + (side < 0 ? "left" : "right"),
-                                  PrintNote = "On its outer face; no supports. Then heat-set the M5 inserts" };
+                                  PrintNote = "On its outer face; no supports. Then heat-set the M5 inserts", PrintFace = side < 0 ? "-x" : "+x", PrintStage = 2 };
             p.Boss(T, 0, H, Loop.ChamferRect(Lo(xi, xo), -c.RailBarDepth, Hi(xi, xo), 0, c.Chamfer));
             p.Boss(T, 0, H, Loop.ChamferRect(Lo(xw, xo), c.FrontPostBack + 0.5, Hi(xw, xo), -c.RailBarDepth + 0.01, c.Chamfer / 2));
             double hx = s * c.HoleSpacing / 2, shoulder = -c.RailBarDepth + c.InsertPocket;
@@ -695,7 +700,7 @@ namespace RackBuilder
         {
             double x = c.SkelX0 - 0.2, zc = c.RearZc, y = c.BraceY;
             var p = new PartDef { Name = "BRACE", Description = "Rear cross brace (two per module)",
-                                  PrintNote = "Diagonally on the bed, flat on its back face, nut slots up; no supports" };
+                                  PrintNote = "Diagonally on the bed, flat on its back face, nut slots up; no supports", PrintFace = "-z", PrintDiagonal = true, PrintStage = 2 };
             p.Boss(F, zc - c.BraceDepth / 2, zc + c.BraceDepth / 2, Loop.ChamferRect(-x, y - c.BraceH / 2, x, y + c.BraceH / 2, c.Chamfer));
             double nutW = c.NutAF + c.NutClr, nutH = c.NutT + c.NutClr, nutR = c.NutAF / Math.Sqrt(3) + 0.5;
             double reach = c.BraceNutX + nutH / 2 + 4;
@@ -712,7 +717,7 @@ namespace RackBuilder
         public static PartDef Splice(Cfg c)
         {
             var p = new PartDef { Name = "SPLICE", Description = "Joint splice plate (four per joint)",
-                                  PrintNote = "Flat; no supports" };
+                                  PrintNote = "Flat; no supports", PrintFace = "-x", PrintStage = 2 };
             double w = c.SpliceW / 2, h = c.SpliceY + c.SpliceH / 2;
             p.Boss(R, 0, c.SpliceT, Loop.ChamferRect(-w, -h, w, h, c.Chamfer));
             p.CutOut(R, -1, c.SpliceT + 1, Loop.Circle(0, -c.SpliceY, c.M5Clear / 2), Loop.Circle(0, c.SpliceY, c.M5Clear / 2));
@@ -744,7 +749,7 @@ namespace RackBuilder
         {
             double H = c.EndH, hw = c.BaseW / 2, w = c.SwW / 2 + c.SwClr, y0 = c.BaseFloor, y1 = H - c.DeckT;
             var p = new PartDef { Name = "SWITCH_BASE", Description = "Switch drawer for the CS101-8, in the bottom end frame",
-                                  PrintNote = "Stand it on its back end, front opening up; no supports" };
+                                  PrintNote = "Stand it on its back end, front opening up; no supports", PrintFace = "-z", PrintStage = 2 };
             p.Boss(F, -c.FrameDepth, c.SkelFront, Loop.ChamferRect(-hw, 0, hw, H, c.Chamfer), Loop.Rect(-w, y0, w, y1));
             double zs = c.SkelFront - (c.SwD + c.SwClr);
             p.Boss(F, zs - 4, zs, Loop.Rect(-w - 0.5, y0 - 0.5, -w + 30, y0 + c.StopH));
@@ -773,7 +778,7 @@ namespace RackBuilder
         {
             double hw = c.BaseW / 2;
             var p = new PartDef { Name = "TOP_CAP", Description = "Top cap: 120 mm exhaust fan and 2 RP-SMA bulkheads",
-                                  PrintNote = "Top face down; no supports" };
+                                  PrintNote = "Top face down; no supports", PrintFace = "+y", PrintStage = 2 };
             p.Boss(T, 0, c.DeckT, Loop.ChamferRect(-hw, -c.FrameDepth, hw, c.SkelFront, c.Chamfer));
             var fc = FanCentre(c);
             double s = c.Fan120Screw / 2;
@@ -812,7 +817,8 @@ namespace RackBuilder
         static PartDef RearSpacer(Cfg c)
         {
             var p = new PartDef { Name = "REAR_SPACER", Description = "Spacer between a shelf's rear tab and the rear rail", Material = "PETG",
-                                  Color = "#f7b600", PrintNote = "Standing on end, holes vertical; no supports" };
+                                  Color = "#f7b600", PrintNote = "Standing on end, holes vertical; no supports",
+                                  PrintFace = "-z", PrintStage = 3 };
             double len = c.KwsLegD - c.KwsRailT, y0 = c.PanelGap / 2 + 0.6, y1 = c.UnitHeight - c.PanelGap / 2 - 0.6;
             p.Boss(F, 0, len, Loop.ChamferRect(-6.5, y0, 6.5, y1, 1));
             p.CutOut(F, -1, len + 1, PanelHoleYs(c, 1).Select(y => Loop.Slot(0, y, c.RackHoleSlot, c.RackHoleD)).ToArray());
@@ -835,7 +841,7 @@ namespace RackBuilder
         static PartDef PsuTray(Cfg c)
         {
             var p = new PartDef { Name = "XGS_PSU_TRAY", Description = "Extends XGS_SHELF_2U to the back of the frame, for the XGS's power supply", Material = "PETG",
-                                  Color = "#f7b600", PrintNote = "Floor down; no supports" };
+                                  Color = "#f7b600", PrintNote = "Floor down; no supports", PrintFace = "-y", PrintStage = 4 };
             double fy = c.ShelfFloorY, xy = fy + c.ShelfFloorT, len = c.KwsLegD - c.KwsRailT, fo = c.RailOpening / 2 - 0.6, zo = RearRailZ(c) + len;
             double zb = -c.KwsD - zo, y1 = c.UnitHeight - c.PanelGap / 2 - 0.6;
             p.Boss(T, fy, xy, Loop.Rect(-fo, zb, fo, 0));
@@ -866,7 +872,9 @@ namespace RackBuilder
         static PartDef XgsShelf(Cfg c)
         {
             var p = Panel(c, "XGS_SHELF_2U", 2, "XGS 88w shelf, 2U: front panel, floor to the rear rail, rear tabs");
-            p.PrintNote = "Standing on its front face, floor vertical; no supports";
+            // On its face, 230 mm tall: the rear tabs and the stop behind the XGS hang over nothing, so they need supports.
+            p.PrintNote = "Standing on its front face, floor vertical, brim; supports under the rear tabs and the stop";
+            p.PrintBrim = p.PrintSupport = p.PrintDiagonal = true; p.PrintStage = 4;
             double fy = c.ShelfFloorY, ft = c.ShelfFloorT, xy = fy + ft;
             double fi = c.RailOpening / 2 - 0.6 - c.FlangeT, back = ShelfBack(c);
             double hw = c.XgsW / 2 + 0.5;
@@ -954,7 +962,8 @@ namespace RackBuilder
         static PartDef SideHoneyPlate(Cfg c)
         {
             var p = new PartDef { Name = "SIDE_HONEY_3U", Description = "Honeycomb side plate, 3U (slides into the KWS leg slots)",
-                                  Material = "PETG", Color = "#3d4752", PrintNote = "Flat on the bed; no supports" };
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Flat on the bed; no supports",
+                                  PrintFace = "-x", PrintStage = 7 };
             double hd = c.SidePlateD / 2, h = c.SidePlateH;
             p.Boss(R, c.SideHoneyX, c.SideHoneyX + c.SidePlateT, Loop.ChamferRect(-hd, 0, hd, h, 1));
             p.CutOut(R, c.SideHoneyX - 1, c.SideHoneyX + c.SidePlateT + 1,
@@ -993,7 +1002,8 @@ namespace RackBuilder
         static PartDef LeadClip(Cfg c)
         {
             var p = new PartDef { Name = "LEAD_CLIP", Description = "Lead clip for the front legs, under a panel screw", Material = "PETG",
-                                  Color = "#f7b600", PrintNote = "On its side (channel profile flat); no supports" };
+                                  Color = "#f7b600", PrintNote = "On its side (channel profile flat); no supports",
+                                  PrintFace = "-y", PrintStage = 1 };
             p.Boss(T, -5, 5, Loop.Poly(LeadClipProfile()));
             p.CutOut(F, -1, 4, Loop.Slot(0, 0, c.RackHoleSlot, c.RackHoleD));
             foreach (int side in new[] { -1, 1 })
@@ -1018,7 +1028,8 @@ namespace RackBuilder
         static PartDef CableClip(Cfg c)
         {
             var p = new PartDef { Name = "CABLE_CLIP", Description = "Cable clip for the rear legs (XGS leads)", Material = "PETG",
-                                  Color = "#f7b600", PrintNote = "On its side (hook profile flat); no supports" };
+                                  Color = "#f7b600", PrintNote = "On its side (hook profile flat); no supports",
+                                  PrintFace = "-x", PrintStage = 7 };
             p.Boss(F, 0, 4, Loop.ChamferRect(-8, -10, 8, 10, 1));
             p.CutOut(F, -1, 5, Loop.Circle(0, 0, c.M5Clear / 2));
             p.Boss(T, -6, 6, Loop.Poly(new[] { new[] { -8.0, 3.99 }, new[] { -5.0, 3.99 }, new[] { -5.0, 25 }, new[] { 11.0, 25 },
@@ -1036,7 +1047,8 @@ namespace RackBuilder
         static PartDef LaptopPod(Cfg c)
         {
             var p = new PartDef { Name = "LAPTOP_POD", Description = "Laptop pod: rack foot support with an upright laptop slot",
-                                  Material = "PETG", Color = "#3d4752", PrintNote = "Base down, diagonal on the bed; no supports" };
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Base down, diagonal on the bed; no supports",
+                                  PrintFace = "-y", PrintDiagonal = true, PrintStage = 1 };
             double top = PodTop(c), bot = top - c.PodT, d = c.KwsD, sx = SlotX(c), ox = sx + c.LaptopSlotW + c.LipT;
             p.Boss(T, bot, top, Loop.ChamferRect(c.PodInnerX, 0, ox, -d, 3));
             foreach (double x in new[] { sx - c.LipT, sx + c.LaptopSlotW })
@@ -1062,7 +1074,8 @@ namespace RackBuilder
         static PartDef DockSide(Cfg c)
         {
             var p = new PartDef { Name = "DOCK_SIDE", Description = "Laptop dock side wall: two ledges, hex vents",
-                                  Material = "PETG", Color = "#3d4752", PrintNote = "Outer face down, diagonal on the bed; no supports" };
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Outer face down, diagonal on the bed; no supports",
+                                  PrintFace = "+x", PrintDiagonal = true, PrintStage = 1 };
             double y0 = DockFloor(c), xi = DockIn(c), xo = xi + c.DockWallT, d = c.KwsD, h = DockWallH(c);
             p.Boss(T, y0, y0 + h, Loop.ChamferRect(xi, 0, xo, -d, 2));
             foreach (double ly in new[] { 0.0, c.DockLedge + c.DockSlotH })
@@ -1084,7 +1097,7 @@ namespace RackBuilder
         static PartDef DockPlate(Cfg c)
         {
             var p = new PartDef { Name = "DOCK_FLOOR", Description = "Laptop dock solid floor, half a slot", Material = "PETG", Color = "#3d4752",
-                                  PrintNote = "Top face down; no supports" };
+                                  PrintNote = "Top face down; no supports", PrintFace = "+y", PrintStage = 1 };
             double g = c.DockPlateClr, xi = DockIn(c), len = (c.KwsD - 2 * c.DockStop - 3 * g) / 2, t = c.DockLedge;
             p.Boss(T, 0, t, Loop.Rect(-(xi - c.DockLedgeW - g), -len / 2, xi - c.DockLedgeW - g, len / 2));
             foreach (int s in new[] { -1, 1 })
@@ -1100,7 +1113,8 @@ namespace RackBuilder
         static PartDef DockBeam(Cfg c)
         {
             var p = new PartDef { Name = "DOCK_BEAM", Description = "Laptop dock beam under a KWS foot",
-                                  Material = "PETG", Color = "#3d4752", PrintNote = "Top down, diagonal on the bed; no supports" };
+                                  Material = "PETG", Color = "#3d4752", PrintNote = "Top down, diagonal on the bed; no supports",
+                                  PrintFace = "+y", PrintDiagonal = true, PrintStage = 1 };
             double top = PodTop(c), b = top - c.DockBeamT, xo = DockIn(c) + c.DockWallT, w = c.DockBeamW / 2, xb = DockIn(c) + c.DockWallT / 2;
             p.Boss(T, b, top, Loop.ChamferRect(-xo, w, xo, -w, 2));
             foreach (int sx in new[] { -1, 1 })
@@ -1132,7 +1146,7 @@ namespace RackBuilder
         static PartDef FootClamp(Cfg c)
         {
             var p = new PartDef { Name = "FOOT_CLAMP", Description = "Clamps a KWS foot bar to a laptop pod (one M5)",
-                                  Material = "PETG", Color = "#f7b600", PrintNote = "Strap down; no supports" };
+                                  Material = "PETG", Color = "#f7b600", PrintNote = "Strap down; no supports", PrintFace = "+y", PrintStage = 1 };
             double h = c.FootBarH, w = 8;
             p.Boss(R, -w, w, Loop.Poly(new[] { new[] { -12.0, 0 }, new[] { -6.0, 0 }, new[] { -6.0, h - 0.5 }, new[] { 18.0, h - 0.5 },
                                                  new[] { 18.0, h + c.ClampStrapT }, new[] { -12.0, h + c.ClampStrapT } }));
@@ -1168,7 +1182,9 @@ namespace RackBuilder
             double w = BayWindowW(c) / 2, top = c.UnitHeight - c.PanelGap / 2;
             // No flanges: the switch's front is where they would be. The window's edges cover 1 mm of the switch, top and bottom.
             var p = Panel(c, "SWITCH_SHELF_1U", 1, "Bottom shelf for the CS101-8, 1U: window for the ports, floor to the rear rail", -1);
-            p.PrintNote = "Standing on its front face, floor vertical; no supports";
+            // On its face, 230 mm tall: the rear tabs and the stop behind the switch hang over nothing, so they need supports.
+            p.PrintNote = "Standing on its front face, floor vertical, brim; supports under the rear tabs and the stop";
+            p.PrintBrim = p.PrintSupport = p.PrintDiagonal = true; p.PrintStage = 3;
             p.CutOut(F, -c.PanelT - 1, 1, Loop.ChamferRect(-w, xy + 1, w, xy + c.SwH - 1, c.Chamfer));
             // floor, vents, ribs, rear cross bar
             p.Boss(T, fy, xy, Loop.Rect(-fi, -c.PanelT + 0.01, fi, back - c.ShelfRearT));
